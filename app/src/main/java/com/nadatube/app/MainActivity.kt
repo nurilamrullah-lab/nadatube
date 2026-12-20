@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         handleIntent(intent)
+        container.updater.checkOnLaunch()
         setContent {
             val mode by container.settings.themeMode.collectAsState()
             val dark = mode.isDark(isSystemInDarkTheme())

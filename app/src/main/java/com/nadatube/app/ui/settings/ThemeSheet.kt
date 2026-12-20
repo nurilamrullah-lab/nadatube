@@ -1,9 +1,9 @@
 package com.nadatube.app.ui.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,30 +13,46 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.nadatube.app.BuildConfig
 import com.nadatube.app.data.SettingsStore
 import com.nadatube.app.ui.theme.Nada
 import com.nadatube.app.ui.theme.ThemeMode
+import com.nadatube.app.update.AppUpdater
+import com.nadatube.app.update.UpdateResult
+import kotlinx.coroutines.launch
 
 fun ThemeMode.icon(): ImageVector = when (this) {
     ThemeMode.LIGHT -> Icons.Rounded.LightMode
@@ -53,15 +69,28 @@ fun ThemeToggleButton(onClick: () -> Unit, mode: ThemeMode, modifier: Modifier =
     ) { Icon(mode.icon(), "Pilih tema: ${mode.label}", tint = Nada.Accent) }
 }
 
+/** Header button that opens the settings sheet (theme + app update). */
+@Composable
+fun SettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(44.dp).clip(CircleShape).background(Nada.Elevated),
+    ) { Icon(Icons.Rounded.Settings, "Pengaturan", tint = Nada.Ink) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThemeSheet(settings: SettingsStore, onDismiss: () -> Unit) {
+fun ThemeSheet(settings: SettingsStore, updater: AppUpdater, onDismiss: () -> Unit) {
     val current by settings.themeMode.collectAsState()
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Nada.Card) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
-            Text("Tampilan", style = MaterialTheme.typography.titleLarge)
+    // Open fully so the "Aplikasi" section is not hidden below a half-expanded sheet.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Nada.Card) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            Text("Pengaturan", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(12.dp))
+            Text("Tampilan", style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
             Text("Pilihan tersimpan dan dipakai lagi saat aplikasi dibuka.", style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(8.dp))
             ThemeMode.entries.forEach { mode ->
                 val selected = mode == current
                 Row(
@@ -82,6 +111,53 @@ fun ThemeSheet(settings: SettingsStore, onDismiss: () -> Unit) {
                     if (selected) Icon(Icons.Rounded.Check, "Dipilih", tint = Nada.Accent)
                 }
             }
+            Spacer(Modifier.height(18.dp))
+            Text("Aplikasi", style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
+            Spacer(Modifier.height(8.dp))
+            CheckUpdateRow(updater, onUpdateFound = onDismiss)
+        }
+    }
+}
+
+@Composable
+internal fun CheckUpdateRow(updater: AppUpdater, onUpdateFound: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Nada.Border, RoundedCornerShape(16.dp))
+            .background(Nada.Canvas)
+            .clickable(enabled = !checking) {
+                checking = true
+                scope.launch {
+                    val result = updater.checkNow()
+                    checking = false
+                    when (result) {
+                        // The update dialog itself is shown by the app shell; close the sheet so it is not hidden.
+                        is UpdateResult.Available -> onUpdateFound()
+                        UpdateResult.UpToDate -> Toast.makeText(context, "Sudah versi terbaru", Toast.LENGTH_SHORT).show()
+                        UpdateResult.Failed -> Toast.makeText(context, "Gagal memeriksa pembaruan. Periksa koneksi internet.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.SystemUpdate, null, tint = Nada.InkSoft)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Cek pembaruan", style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
+            Text(
+                if (checking) "Memeriksa…" else "Versi terpasang ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = Nada.Muted,
+            )
+        }
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            if (checking) CircularProgressIndicator(Modifier.size(20.dp), color = Nada.Accent, strokeWidth = 2.dp)
+            else Icon(Icons.Rounded.ChevronRight, null, tint = Nada.Muted)
         }
     }
 }

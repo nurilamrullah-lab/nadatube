@@ -45,6 +45,8 @@ class ScreenRenderTest {
         override fun before() {
             org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>())
                 .declareActionUnbindable("androidx.media3.session.MediaSessionService")
+            // Renders must not depend on whatever manifest is live on the update server.
+            ApplicationProvider.getApplicationContext<NadaTubeApp>().container.updater.autoCheckEnabled = false
         }
     }
 
@@ -186,6 +188,28 @@ class ScreenRenderTest {
         com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/8_theme_picker_light.png")
         container.settings.setThemeMode(com.nadatube.app.ui.theme.ThemeMode.DARK)
         settle(800)
+        androidx.test.espresso.Espresso.pressBack() // closes the sheet (its own window)
+        settle(800)
+
+        // ---- settings sheet with the manual update check, then the update dialog
+        compose.onNode(hasContentDescription("Pengaturan")).performClick()
+        waitFor("Cek pembaruan")
+        settle(1_500)
+        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/9_settings.png")
+        androidx.test.espresso.Espresso.pressBack()
+        settle(800)
+        // Sample next release, since this build already is the manifest's 1.3.0.
+        container.updater.show(
+            com.nadatube.app.update.UpdateManifest(
+                versionCode = 7, versionName = "1.4.0", url = "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
+                notes = "• Lirik bisa digulir lebih halus\n• Perbaikan unduhan yang macet di jaringan lambat\n• Peningkatan stabilitas pemutaran latar",
+            ),
+        )
+        waitFor("Pembaruan tersedia")
+        settle(1_500)
+        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/10_update_dialog.png")
+        compose.onNode(hasText("Nanti saja")).performClick()
+        settle(500)
     }
 
     private fun feedVisualizer() {
