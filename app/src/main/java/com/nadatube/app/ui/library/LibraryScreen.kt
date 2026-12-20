@@ -1,8 +1,8 @@
 package com.nadatube.app.ui.library
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -25,21 +26,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,26 +54,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nadatube.app.AppContainer
+import com.nadatube.app.data.HistoryTime
+import com.nadatube.app.data.PlaylistSummary
 import com.nadatube.app.data.db.DownloadStatus
 import com.nadatube.app.download.StorageSummary
 import com.nadatube.app.ui.components.Artwork
+import com.nadatube.app.ui.components.ConfirmDialog
+import com.nadatube.app.ui.components.EmptyState
+import com.nadatube.app.ui.components.NadaChip
+import com.nadatube.app.ui.components.PlaylistCover
+import com.nadatube.app.ui.components.PlaylistNameDialog
 import com.nadatube.app.ui.components.TrackRow
 import com.nadatube.app.ui.components.nadaCard
 import com.nadatube.app.ui.components.rememberTrackStates
 import com.nadatube.app.ui.theme.Nada
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-private val TABS = listOf("Diunduh", "Playlist", "Favorit", "Riwayat")
+private val FILTERS = listOf("Playlist", "Diunduh", "Favorit", "Riwayat")
 
+/** "Koleksi Kamu": playlists first, then downloads, favorites and play history. */
 @Composable
-fun LibraryScreen(container: AppContainer, onOpenPlaylist: (Long, String) -> Unit) {
+fun LibraryScreen(container: AppContainer, onOpenPlaylist: (Long, String) -> Unit, onOpenHistory: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val downloads by container.library.downloads.collectAsState(initial = emptyList())
     val playlists by container.library.playlists.collectAsState(initial = emptyList())
@@ -85,33 +87,54 @@ fun LibraryScreen(container: AppContainer, onOpenPlaylist: (Long, String) -> Uni
     val scope = rememberCoroutineScope()
     var storage by remember { mutableStateOf<StorageSummary?>(null) }
     var newPlaylist by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<PlaylistSummary?>(null) }
+    var deleting by remember { mutableStateOf<PlaylistSummary?>(null) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
     LaunchedEffect(downloads) { storage = runCatching { container.storageSummary() }.getOrNull() }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
-                Text("Pustaka", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(14.dp))
-                storage?.let { StoragePanel(it) { scope.launch { container.clearCache(); storage = container.storageSummary() } } }
-                Spacer(Modifier.height(8.dp))
-            }
-            TabRow(
-                selectedTabIndex = tab,
-                containerColor = Nada.Canvas,
-                contentColor = Nada.Indigo,
-                indicator = { pos -> TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), color = Nada.Indigo) },
-                divider = { Box(Modifier.fillMaxWidth().height(1.dp).background(Nada.Border)) },
-            ) {
-                TABS.forEachIndexed { i, label ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label, color = if (tab == i) Nada.Indigo else Nada.Muted) })
+            Row(Modifier.statusBarsPadding().fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(34.dp).clip(CircleShape).background(Nada.Accent), contentAlignment = Alignment.Center) {
+                    Text("N", style = MaterialTheme.typography.titleSmall, color = Nada.OnAccent)
                 }
+                Spacer(Modifier.width(12.dp))
+                Text("Koleksi Kamu", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                IconButton(onClick = { newPlaylist = true }) { Icon(Icons.Rounded.Add, "Buat playlist", tint = Nada.Ink, modifier = Modifier.size(28.dp)) }
             }
-            Spacer(Modifier.height(8.dp))
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(FILTERS) { i, label -> NadaChip(label, selected = tab == i, onClick = { tab = i }) }
+            }
         }
         when (tab) {
             0 -> {
+                item {
+                    LibraryRow(
+                        title = "Baru Diputar", subtitle = "Riwayat • ${history.size} lagu", onClick = onOpenHistory,
+                        cover = { IconCover(Icons.Rounded.History) },
+                    )
+                }
+                items(playlists, key = { "pl-${it.id}" }) { p ->
+                    PlaylistRow(
+                        p, onClick = { onOpenPlaylist(p.id, p.name) },
+                        onRename = { renaming = p }, onDelete = { deleting = p },
+                    )
+                }
+                if (playlists.isEmpty()) {
+                    item {
+                        LibraryRow(
+                            title = "Buat playlist", subtitle = "Kumpulkan lagu favoritmu dalam playlist lokal", onClick = { newPlaylist = true },
+                            cover = { IconCover(Icons.Rounded.Add) },
+                        )
+                    }
+                }
+            }
+            1 -> {
+                item {
+                    storage?.let { Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { StoragePanel(it) { scope.launch { container.clearCache(); storage = container.storageSummary() } } } }
+                }
                 val playable = downloads.filter { it.isPlayable }.map { it.track }
-                if (downloads.isEmpty()) item { Empty(Icons.Rounded.CloudDownload, "Belum ada unduhan", "Ketuk ikon unduh pada lagu untuk mendengarkan tanpa internet.") }
+                if (downloads.isEmpty()) item { EmptyState(Icons.Rounded.CloudDownload, "Belum ada unduhan", "Ketuk ikon unduh pada lagu untuk mendengarkan tanpa internet.") }
                 itemsIndexed(downloads, key = { _, d -> "dl-${d.track.videoId}" }) { _, d ->
                     when (d.status) {
                         DownloadStatus.COMPLETED -> TrackRow(
@@ -125,77 +148,116 @@ fun LibraryScreen(container: AppContainer, onOpenPlaylist: (Long, String) -> Uni
                     }
                 }
             }
-            1 -> {
-                item {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { newPlaylist = true }.padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Nada.IndigoSoft), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Add, null, tint = Nada.Indigo)
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Text("Buat playlist baru", style = MaterialTheme.typography.titleSmall, color = Nada.Indigo)
-                    }
-                }
-                items(playlists, key = { "pl-${it.playlist.id}" }) { p ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenPlaylist(p.playlist.id, p.playlist.name) }.padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Artwork(p.coverUrl, Modifier.size(56.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(p.playlist.name, style = MaterialTheme.typography.titleSmall)
-                            Text("${p.trackCount} lagu", style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
-                        }
-                        IconButton(onClick = { scope.launch { container.library.deletePlaylist(p.playlist.id) } }) {
-                            Icon(Icons.Rounded.Delete, "Hapus playlist", tint = Nada.Faint)
-                        }
-                    }
-                }
-                if (playlists.isEmpty()) item { Empty(Icons.AutoMirrored.Rounded.QueueMusic, "Belum ada playlist", "Kumpulkan lagu favoritmu dalam playlist lokal.") }
-            }
             2 -> {
-                if (favorites.isEmpty()) item { Empty(Icons.Rounded.Favorite, "Belum ada favorit", "Ketuk ikon hati di pemutar untuk menyimpan lagu.") }
+                if (favorites.isEmpty()) item { EmptyState(Icons.Rounded.Favorite, "Belum ada favorit", "Ketuk ikon hati di pemutar untuk menyimpan lagu.") }
                 itemsIndexed(favorites, key = { _, t -> "fav-${t.videoId}" }) { i, t ->
                     TrackRow(t, container, state = rowState(t), onClick = { container.player.play(favorites, i, withRadio = false) })
                 }
             }
             else -> {
-                if (history.isEmpty()) item { Empty(Icons.Rounded.History, "Riwayat kosong", "Lagu yang kamu putar akan muncul di sini.") }
+                if (history.isEmpty()) item { EmptyState(Icons.Rounded.History, "Riwayat kosong", "Lagu yang kamu putar akan muncul di sini.") }
                 else item {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { scope.launch { container.library.clearHistory() } }) { Text("Hapus riwayat", color = Nada.Rose) }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { confirmClearHistory = true }) { Text("Hapus riwayat", color = Nada.Muted) }
                     }
                 }
-                val fmt = SimpleDateFormat("d MMM, HH:mm", Locale("id"))
-                items(history, key = { "h-${it.track.videoId}-${it.playedAt}" }) { h ->
-                    val t = h.track.toTrack()
-                    Column {
-                        TrackRow(t, container, state = rowState(t), onClick = { container.player.play(t) })
-                        Text(
-                            fmt.format(Date(h.playedAt)), style = MaterialTheme.typography.labelSmall, color = Nada.Faint,
-                            modifier = Modifier.padding(start = 86.dp, bottom = 4.dp),
-                        )
-                    }
+                val now = System.currentTimeMillis()
+                items(history, key = { "h-${it.track.videoId}" }) { h ->
+                    TrackRow(
+                        h.track, container, state = rowState(h.track),
+                        subtitle = listOf(h.track.artist, HistoryTime.label(h.playedAt, now)).filter { it.isNotBlank() }.joinToString(" • "),
+                        onClick = { container.player.play(h.track) },
+                    )
                 }
             }
         }
     }
 
     if (newPlaylist) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { newPlaylist = false },
-            containerColor = Nada.Card,
-            title = { Text("Playlist baru") },
-            text = { OutlinedTextField(name, { name = it }, label = { Text("Nama playlist") }, singleLine = true) },
-            confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = { scope.launch { container.library.createPlaylist(name) }; newPlaylist = false }) { Text("Buat") }
-            },
-            dismissButton = { TextButton(onClick = { newPlaylist = false }) { Text("Batal") } },
-        )
+        PlaylistNameDialog(title = "Beri nama playlist kamu", confirmLabel = "Buat", onDismiss = { newPlaylist = false }) { name ->
+            newPlaylist = false
+            scope.launch {
+                val id = container.library.createPlaylist(name)
+                container.library.playlist(id)?.let { onOpenPlaylist(id, it.name) }
+            }
+        }
+    }
+    renaming?.let { p ->
+        PlaylistNameDialog(title = "Ganti nama playlist", confirmLabel = "Simpan", initial = p.name, onDismiss = { renaming = null }) { name ->
+            renaming = null
+            scope.launch { container.library.renamePlaylist(p.id, name) }
+        }
+    }
+    deleting?.let { p ->
+        ConfirmDialog(
+            title = "Hapus playlist?", text = "\"${p.name}\" akan dihapus dari Koleksi Kamu. Lagu-lagunya tetap ada di riwayat dan unduhan.",
+            confirmLabel = "Hapus", onDismiss = { deleting = null },
+        ) {
+            scope.launch {
+                container.library.deletePlaylist(p.id)
+                container.messages.tryEmit("Playlist \"${p.name}\" dihapus")
+            }
+        }
+    }
+    if (confirmClearHistory) {
+        ConfirmDialog(
+            title = "Hapus riwayat?", text = "Semua lagu di \"Baru Diputar\" akan dihapus. Playlist, favorit, dan unduhan tidak terpengaruh.",
+            confirmLabel = "Hapus", onDismiss = { confirmClearHistory = false },
+        ) {
+            scope.launch {
+                container.library.clearHistory()
+                container.messages.tryEmit("Riwayat dihapus")
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconCover(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(Modifier.size(60.dp).clip(RoundedCornerShape(6.dp)).background(Nada.AccentSoft2), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Nada.AccentInk, modifier = Modifier.size(28.dp))
+    }
+}
+
+@Composable
+private fun LibraryRow(title: String, subtitle: String, onClick: () -> Unit, cover: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().combinedClickableCompat(onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        cover()
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Nada.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.combinedClickableCompat(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): Modifier =
+    this.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+
+@Composable
+private fun PlaylistRow(p: PlaylistSummary, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().combinedClickableCompat(onClick, onLongClick = { menu = true }).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlaylistCover(p.covers, Modifier.size(60.dp), corner = 6.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Playlist • ${p.trackCount} lagu", style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
+        }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Opsi playlist", tint = Nada.Muted) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Ganti nama") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; onRename() })
+                DropdownMenuItem(text = { Text("Hapus playlist") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; onDelete() })
+            }
+        }
     }
 }
 
@@ -203,8 +265,8 @@ fun LibraryScreen(container: AppContainer, onOpenPlaylist: (Long, String) -> Uni
 private fun StoragePanel(s: StorageSummary, onClearCache: () -> Unit) {
     Column(Modifier.fillMaxWidth().nadaCard().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(Nada.IndigoSoft), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Storage, null, tint = Nada.Indigo, modifier = Modifier.size(20.dp))
+            Box(Modifier.size(36.dp).clip(CircleShape).background(Nada.Elevated), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Storage, null, tint = Nada.Accent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -213,14 +275,14 @@ private fun StoragePanel(s: StorageSummary, onClearCache: () -> Unit) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        StorageLine("Unduhan (${s.downloadCount} lagu)", StorageSummary.formatBytes(s.downloadsBytes), s.usedFraction, Nada.Indigo)
+        StorageLine("Unduhan (${s.downloadCount} lagu)", StorageSummary.formatBytes(s.downloadsBytes), s.usedFraction, Nada.Accent)
         Spacer(Modifier.height(10.dp))
         StorageLine(
             "Cache terenkripsi", "${StorageSummary.formatBytes(s.cacheBytes)} / ${StorageSummary.formatBytes(s.cacheLimitBytes)}",
-            s.cacheFraction, Nada.IndigoLight,
+            s.cacheFraction, Nada.Muted,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onClearCache) { Text("Bersihkan cache", color = Nada.Indigo) }
+            TextButton(onClick = onClearCache) { Text("Bersihkan cache", color = Nada.Accent) }
         }
     }
 }
@@ -234,18 +296,18 @@ private fun StorageLine(label: String, value: String, fraction: Float, color: Co
     Spacer(Modifier.height(6.dp))
     LinearProgressIndicator(
         progress = { fraction.coerceAtLeast(0.01f) },
-        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+        modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
         color = color, trackColor = Nada.Border,
     )
 }
 
 @Composable
 private fun PendingDownloadRow(title: String, artist: String, thumb: String?, status: DownloadStatus, progress: Float, onCancel: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(thumb, Modifier.size(52.dp))
-        Spacer(Modifier.width(14.dp))
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Artwork(thumb, Modifier.size(48.dp), corner = 6.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when (status) {
                     DownloadStatus.QUEUED -> "Menunggu…"
@@ -256,24 +318,10 @@ private fun PendingDownloadRow(title: String, artist: String, thumb: String?, st
                 style = MaterialTheme.typography.bodySmall, color = if (status == DownloadStatus.FAILED) Nada.Rose else Nada.Muted, maxLines = 1,
             )
             Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape), color = Nada.Indigo, trackColor = Nada.Border)
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = Nada.Accent, trackColor = Nada.Border)
         }
         IconButton(onClick = onCancel) {
-            Icon(if (status == DownloadStatus.FAILED) Icons.Rounded.ErrorOutline else Icons.Rounded.Delete, "Batalkan", tint = Nada.Faint)
+            Icon(if (status == DownloadStatus.FAILED) Icons.Rounded.ErrorOutline else Icons.Rounded.Delete, "Batalkan", tint = Nada.Muted)
         }
-    }
-}
-
-@Composable
-private fun Empty(icon: ImageVector, title: String, subtitle: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).border(1.dp, Nada.Border, RoundedCornerShape(18.dp))
-            .background(Nada.Card, RoundedCornerShape(18.dp)).padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, null, tint = Nada.IndigoLight, modifier = Modifier.size(36.dp))
-        Spacer(Modifier.height(10.dp))
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
     }
 }

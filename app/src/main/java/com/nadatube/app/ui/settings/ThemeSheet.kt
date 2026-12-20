@@ -49,8 +49,8 @@ fun ThemeMode.icon(): ImageVector = when (this) {
 fun ThemeToggleButton(onClick: () -> Unit, mode: ThemeMode, modifier: Modifier = Modifier) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(44.dp).clip(CircleShape).background(Nada.IndigoSoft),
-    ) { Icon(mode.icon(), "Pilih tema: ${mode.label}", tint = Nada.Indigo) }
+        modifier = modifier.size(44.dp).clip(CircleShape).background(Nada.AccentSoft),
+    ) { Icon(mode.icon(), "Pilih tema: ${mode.label}", tint = Nada.Accent) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,19 +67,19 @@ fun ThemeSheet(settings: SettingsStore, onDismiss: () -> Unit) {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 5.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, if (selected) Nada.Indigo else Nada.Border, RoundedCornerShape(16.dp))
-                        .background(if (selected) Nada.IndigoSoft else Nada.Canvas)
+                        .border(1.dp, if (selected) Nada.Accent else Nada.Border, RoundedCornerShape(16.dp))
+                        .background(if (selected) Nada.AccentSoft else Nada.Canvas)
                         .clickable { settings.setThemeMode(mode) }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(mode.icon(), null, tint = if (selected) Nada.Indigo else Nada.InkSoft)
+                    Icon(mode.icon(), null, tint = if (selected) Nada.Accent else Nada.InkSoft)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(mode.label, style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
                         Text(mode.description, style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
                     }
-                    if (selected) Icon(Icons.Rounded.Check, "Dipilih", tint = Nada.Indigo)
+                    if (selected) Icon(Icons.Rounded.Check, "Dipilih", tint = Nada.Accent)
                 }
             }
         }

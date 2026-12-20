@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 enum class ThemeMode(val label: String, val description: String) {
-    LIGHT("Terang (Light)", "Kanvas bersih, kartu putih"),
-    DARK("Gelap (Dark)", "Nyaman untuk memutar musik malam hari"),
+    LIGHT("Terang (Light)", "Kanvas terang dengan aksen hijau"),
+    DARK("Gelap (Dark)", "Gaya Spotify: hitam pekat, aksen hijau"),
     SYSTEM("Ikuti Sistem (System Default)", "Mengikuti pengaturan perangkat");
 
     fun isDark(systemDark: Boolean): Boolean = when (this) {
@@ -31,7 +31,10 @@ enum class ThemeMode(val label: String, val description: String) {
     }
 
     companion object {
-        fun of(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: SYSTEM
+        /** Fresh installs (and unreadable values) get the Spotify-style dark look. */
+        val DEFAULT = DARK
+
+        fun of(value: String?): ThemeMode = entries.firstOrNull { it.name == value } ?: DEFAULT
     }
 }
 
@@ -39,12 +42,16 @@ data class NadaPalette(
     val dark: Boolean,
     val canvas: Color,
     val card: Color,
+    /** Raised surface: chips, menus, the mini player. */
+    val elevated: Color,
     val border: Color,
-    val indigo: Color,
-    val indigoLight: Color,
-    val indigoSoft: Color,
-    val indigoSoft2: Color,
-    val indigoInk: Color,
+    val accent: Color,
+    val accentLight: Color,
+    val accentSoft: Color,
+    val accentSoft2: Color,
+    val accentInk: Color,
+    /** Icons/text drawn on top of [accent] (black on Spotify green). */
+    val onAccent: Color,
     val ink: Color,
     val inkSoft: Color,
     val muted: Color,
@@ -56,31 +63,29 @@ data class NadaPalette(
     val amberInk: Color,
     val rose: Color,
     val roseSoft: Color,
-    val surfaceVariant: Color,
 )
 
 val LightPalette = NadaPalette(
     dark = false,
-    canvas = Color(0xFFF8F9FA), card = Color(0xFFFFFFFF), border = Color(0xFFE5E7EB),
-    indigo = Color(0xFF4F46E5), indigoLight = Color(0xFF6366F1), indigoSoft = Color(0xFFEEF2FF),
-    indigoSoft2 = Color(0xFFE0E7FF), indigoInk = Color(0xFF3730A3),
+    canvas = Color(0xFFF8F9FA), card = Color(0xFFFFFFFF), elevated = Color(0xFFEEEFF1), border = Color(0xFFE5E7EB),
+    accent = Color(0xFF15883E), accentLight = Color(0xFF1DB954), accentSoft = Color(0xFFE7F7ED),
+    accentSoft2 = Color(0xFFCFEFDB), accentInk = Color(0xFF0B5A28), onAccent = Color.White,
     ink = Color(0xFF111827), inkSoft = Color(0xFF374151), muted = Color(0xFF6B7280), faint = Color(0xFF9CA3AF),
-    green = Color(0xFF059669), greenSoft = Color(0xFFECFDF5),
+    green = Color(0xFF15883E), greenSoft = Color(0xFFE7F7ED),
     amber = Color(0xFFF59E0B), amberSoft = Color(0xFFFFFBEB), amberInk = Color(0xFFB45309),
     rose = Color(0xFFE11D48), roseSoft = Color(0xFFFFF1F2),
-    surfaceVariant = Color(0xFFF3F4F6),
 )
 
+/** Spotify-style dark: #121212 canvas, #181818/#232323 surfaces, #1DB954 accent. */
 val DarkPalette = NadaPalette(
     dark = true,
-    canvas = Color(0xFF121212), card = Color(0xFF1E1E22), border = Color(0xFF2F2F36),
-    indigo = Color(0xFF6366F1), indigoLight = Color(0xFF818CF8), indigoSoft = Color(0xFF25254A),
-    indigoSoft2 = Color(0xFF30305F), indigoInk = Color(0xFFC7D2FE),
-    ink = Color(0xFFF4F4F5), inkSoft = Color(0xFFD4D4D8), muted = Color(0xFFA1A1AA), faint = Color(0xFF71717A),
-    green = Color(0xFF34D399), greenSoft = Color(0xFF0F2A22),
+    canvas = Color(0xFF121212), card = Color(0xFF181818), elevated = Color(0xFF232323), border = Color(0xFF2A2A2A),
+    accent = Color(0xFF1DB954), accentLight = Color(0xFF1ED760), accentSoft = Color(0xFF163A24),
+    accentSoft2 = Color(0xFF1F4D31), accentInk = Color(0xFF1ED760), onAccent = Color.Black,
+    ink = Color(0xFFFFFFFF), inkSoft = Color(0xFFDEDEDE), muted = Color(0xFFB3B3B3), faint = Color(0xFF7C7C7C),
+    green = Color(0xFF1ED760), greenSoft = Color(0xFF163A24),
     amber = Color(0xFFFBBF24), amberSoft = Color(0xFF2B2310), amberInk = Color(0xFFFCD34D),
-    rose = Color(0xFFFB7185), roseSoft = Color(0xFF2D1519),
-    surfaceVariant = Color(0xFF27272D),
+    rose = Color(0xFFF15E6C), roseSoft = Color(0xFF2D1519),
 )
 
 /**
@@ -89,17 +94,19 @@ val DarkPalette = NadaPalette(
  * every composable.
  */
 object Nada {
-    var palette by mutableStateOf(LightPalette)
+    var palette by mutableStateOf(DarkPalette)
         internal set
 
     val Canvas get() = palette.canvas
     val Card get() = palette.card
+    val Elevated get() = palette.elevated
     val Border get() = palette.border
-    val Indigo get() = palette.indigo
-    val IndigoLight get() = palette.indigoLight
-    val IndigoSoft get() = palette.indigoSoft
-    val IndigoSoft2 get() = palette.indigoSoft2
-    val IndigoInk get() = palette.indigoInk
+    val Accent get() = palette.accent
+    val AccentLight get() = palette.accentLight
+    val AccentSoft get() = palette.accentSoft
+    val AccentSoft2 get() = palette.accentSoft2
+    val AccentInk get() = palette.accentInk
+    val OnAccent get() = palette.onAccent
     val Ink get() = palette.ink
     val InkSoft get() = palette.inkSoft
     val Muted get() = palette.muted
@@ -116,19 +123,19 @@ object Nada {
 
 private fun scheme(p: NadaPalette): ColorScheme {
     val seed = if (p.dark) {
-        darkColorScheme(primary = p.indigo, onPrimary = Color.White, primaryContainer = p.indigoSoft, onPrimaryContainer = p.indigoInk)
+        darkColorScheme(primary = p.accent, onPrimary = p.onAccent, primaryContainer = p.accentSoft, onPrimaryContainer = p.accentInk)
     } else {
-        lightColorScheme(primary = p.indigo, onPrimary = Color.White, primaryContainer = p.indigoSoft, onPrimaryContainer = p.indigoInk)
+        lightColorScheme(primary = p.accent, onPrimary = p.onAccent, primaryContainer = p.accentSoft, onPrimaryContainer = p.accentInk)
     }
     return seed.copy(
-        secondary = p.indigoLight, onSecondary = Color.White,
-        secondaryContainer = p.indigoSoft, onSecondaryContainer = p.indigoInk,
+        secondary = p.accentLight, onSecondary = p.onAccent,
+        secondaryContainer = p.accentSoft, onSecondaryContainer = p.accentInk,
         tertiary = p.green,
         background = p.canvas, onBackground = p.ink,
         surface = p.card, onSurface = p.ink,
-        surfaceVariant = p.surfaceVariant, onSurfaceVariant = p.muted,
-        surfaceContainer = p.card, surfaceContainerLow = p.canvas,
-        surfaceContainerHigh = p.card, surfaceContainerHighest = p.surfaceVariant,
+        surfaceVariant = p.elevated, onSurfaceVariant = p.muted,
+        surfaceContainer = p.elevated, surfaceContainerLow = p.card,
+        surfaceContainerHigh = p.elevated, surfaceContainerHighest = p.elevated,
         outline = p.border, outlineVariant = p.border, error = p.rose,
     )
 }
@@ -137,26 +144,27 @@ private val base = FontFamily.SansSerif
 
 private val typography = Typography(
     displaySmall = TextStyle(fontFamily = base, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.5).sp),
+    headlineMedium = TextStyle(fontFamily = base, fontWeight = FontWeight.ExtraBold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.5).sp),
     headlineSmall = TextStyle(fontFamily = base, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.3).sp),
-    titleLarge = TextStyle(fontFamily = base, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontFamily = base, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp),
-    titleSmall = TextStyle(fontFamily = base, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp),
+    titleLarge = TextStyle(fontFamily = base, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.2).sp),
+    titleMedium = TextStyle(fontFamily = base, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp),
+    titleSmall = TextStyle(fontFamily = base, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontFamily = base, fontSize = 16.sp, lineHeight = 24.sp),
     bodyMedium = TextStyle(fontFamily = base, fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontFamily = base, fontSize = 12.sp, lineHeight = 16.sp),
+    bodySmall = TextStyle(fontFamily = base, fontSize = 13.sp, lineHeight = 18.sp),
     labelLarge = TextStyle(fontFamily = base, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
     labelMedium = TextStyle(fontFamily = base, fontWeight = FontWeight.Medium, fontSize = 12.sp),
     labelSmall = TextStyle(fontFamily = base, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 0.4.sp),
 )
 
 private val shapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
 )
 
 @Composable
-fun NadaTubeTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+fun NadaTubeTheme(mode: ThemeMode = ThemeMode.DEFAULT, content: @Composable () -> Unit) {
     val palette = if (mode.isDark(isSystemInDarkTheme())) DarkPalette else LightPalette
     // Written before children compose so the first frame already uses the right colours.
     if (Nada.palette !== palette) Nada.palette = palette

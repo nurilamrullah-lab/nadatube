@@ -20,6 +20,7 @@ import com.nadatube.app.sponsorblock.SponsorBlockClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
@@ -57,6 +58,9 @@ class AppContainer(private val app: Application) {
     val visualizer = VisualizerSink()
     val nowPlaying = NowPlayingState()
     val player = PlayerConnection(app, appScope, library, innerTube)
+
+    /** Short confirmations ("Ditambahkan ke …") shown as a snackbar by the app shell. */
+    val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     /** Chunked, AES-encrypted LRU cache of streamed audio (SimpleCache must be a singleton per dir). */
     val audioCache: SimpleCache by lazy {
