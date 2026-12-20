@@ -52,6 +52,7 @@ import com.nadatube.app.ui.theme.Nada
 import com.nadatube.app.ui.theme.ThemeMode
 import com.nadatube.app.update.AppUpdater
 import com.nadatube.app.update.UpdateResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 fun ThemeMode.icon(): ImageVector = when (this) {
@@ -131,7 +132,9 @@ internal fun CheckUpdateRow(updater: AppUpdater, onUpdateFound: () -> Unit) {
             .background(Nada.Canvas)
             .clickable(enabled = !checking) {
                 checking = true
-                scope.launch {
+                // Pin to the main thread: the composition scope's dispatcher may resume on the thread that
+                // finished the network call, and Toast / sheet state must only be touched on the main thread.
+                scope.launch(Dispatchers.Main.immediate) {
                     val result = updater.checkNow()
                     checking = false
                     when (result) {

@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.3.0",
+  "versionCode": 7,
+  "versionName": "1.3.1",
   "url": "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
-  "notes": "Fitur baru: pembaruan otomatis. NadaTube kini memberi tahu saat ada versi baru ketika aplikasi dibuka, dan kamu bisa mengecek manual lewat Pengaturan → Cek pembaruan."
+  "notes": "Perbaikan: aplikasi tidak lagi crash saat menekan Pengaturan → Cek pembaruan."
 }
