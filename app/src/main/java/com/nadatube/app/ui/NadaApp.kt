@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -45,6 +46,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.compose.ui.unit.dp
 import com.nadatube.app.AppContainer
+import com.nadatube.app.BuildConfig
 import com.nadatube.app.extractor.YouTubeLink
 import com.nadatube.app.extractor.YouTubeUrlParser
 import com.nadatube.app.sponsorblock.SponsorSkipLogic
@@ -56,6 +58,8 @@ import com.nadatube.app.ui.library.LibraryScreen
 import com.nadatube.app.ui.player.PlayerScreen
 import com.nadatube.app.ui.search.SearchScreen
 import com.nadatube.app.ui.theme.Nada
+import com.nadatube.app.ui.update.UpdateDialog
+import com.nadatube.app.ui.update.openUpdateUrl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -124,6 +128,20 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
     val playerError = container.player.state.collectAsState().value.error
     LaunchedEffect(playerError) { playerError?.let { snackbar.showSnackbar("Gagal memutar: $it") } }
     val openPlaylist: (Long, String) -> Unit = { id, name -> nav.navigate(Routes.collection("local", id.toString(), name)) }
+
+    val update by container.updater.available.collectAsState()
+    val context = LocalContext.current
+    update?.let { manifest ->
+        UpdateDialog(
+            manifest,
+            installedVersionName = BuildConfig.VERSION_NAME,
+            onDownload = {
+                container.updater.dismiss()
+                if (!openUpdateUrl(context, manifest.url)) scope.launch { snackbar.showSnackbar("Tidak ada browser untuk membuka tautan unduhan") }
+            },
+            onLater = { container.updater.dismiss() },
+        )
+    }
 
     Scaffold(
         containerColor = Nada.Canvas,

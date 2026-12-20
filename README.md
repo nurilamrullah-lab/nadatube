@@ -14,6 +14,7 @@ Pemutar YouTube **audio-only**, bebas iklan, kualitas tinggi — untuk Android 8
 - **Riwayat "Baru Diputar"** — setiap lagu yang diputar tercatat otomatis (satu entri per lagu, naik ke atas saat diputar ulang), bisa dihapus dengan konfirmasi.
 - **Playlist** — buat, ganti nama, hapus; tambah lagu dari menu lagu (tekan lama atau ⋮) di Cari, Baru Diputar, maupun pemutar; putar semua / acak; cover kolase.
 - **Room DB** — playlist lokal, favorit, riwayat, status unduhan (skema v2 dengan migrasi dari v1).
+- **Pembaruan otomatis** — saat aplikasi dibuka, NadaTube mengecek `nadatube-version.json` di server pemilik; bila ada versi lebih baru muncul dialog "Pembaruan tersedia" (sekali per sesi) yang membuka APK di browser. Cek manual lewat ⚙ Pengaturan → **Cek pembaruan**. Langkah rilis: [`server/README-DEPLOY.md`](server/README-DEPLOY.md).
 
 ## Arsitektur
 
@@ -49,5 +50,9 @@ Gaya **Spotify** secara default: latar `#121212`, kartu `#181818`/`#232323`, aks
 | Koleksi Kamu | Detail playlist | Baru Diputar | Hapus riwayat | Tema |
 |---|---|---|---|---|
 | ![](docs/screenshots/5_library.png) | ![](docs/screenshots/6_playlist.png) | ![](docs/screenshots/7_history.png) | ![](docs/screenshots/7_history_clear_confirm.png) | ![](docs/screenshots/8_theme_picker_light.png) |
+
+| Pengaturan | Pembaruan tersedia |
+|---|---|
+| ![](docs/screenshots/9_settings.png) | ![](docs/screenshots/10_update_dialog.png) |
 
 Dirender dari layar asli dengan data YouTube live via Robolectric: `NADATUBE_SCREENSHOTS=1 ./gradlew testDebugUnitTest --tests '*ScreenRenderTest*'`

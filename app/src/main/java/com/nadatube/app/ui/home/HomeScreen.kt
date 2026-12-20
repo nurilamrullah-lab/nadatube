@@ -77,6 +77,7 @@ import com.nadatube.app.ui.components.SectionHeader
 import com.nadatube.app.ui.components.TrackRow
 import com.nadatube.app.ui.components.WavyBackground
 import com.nadatube.app.ui.components.rememberTrackStates
+import com.nadatube.app.ui.settings.SettingsButton
 import com.nadatube.app.ui.settings.ThemeSheet
 import com.nadatube.app.ui.settings.ThemeToggleButton
 import com.nadatube.app.ui.theme.Nada
@@ -118,7 +119,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var showThemeSheet by remember { mutableStateOf(false) }
     var newPlaylist by remember { mutableStateOf(false) }
-    if (showThemeSheet) ThemeSheet(container.settings) { showThemeSheet = false }
+    if (showThemeSheet) ThemeSheet(container.settings, container.updater) { showThemeSheet = false }
     val seed = recent.firstOrNull()?.videoId
     LaunchedEffect(mood, seed) {
         loading = true
@@ -143,6 +144,8 @@ fun HomeScreen(
                     Text(greeting(), style = MaterialTheme.typography.headlineSmall, color = Nada.Ink, modifier = Modifier.weight(1f))
                     val themeMode by container.settings.themeMode.collectAsState()
                     ThemeToggleButton(onClick = { showThemeSheet = true }, mode = themeMode)
+                    Spacer(Modifier.width(8.dp))
+                    SettingsButton(onClick = { showThemeSheet = true })
                 }
                 Spacer(Modifier.height(12.dp))
                 AudioStatusHeader(quality, sponsorOn)
