@@ -1,6 +1,7 @@
 package com.nadatube.app.update
 
 import android.content.Intent
+import android.os.Looper
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
@@ -25,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowToast
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -43,9 +45,16 @@ class UpdateUiTest {
         compose.setContent { NadaTubeTheme { CheckUpdateRow(updater, onUpdateFound = onDismiss) } }
     }
 
+    // Results are delivered back on the main looper, which Robolectric (paused mode) only runs when idled;
+    // compose.waitUntil alone does not idle it, while a real device's looper runs on its own.
+    private fun waitOnMainLooper(condition: () -> Boolean) = compose.waitUntil(10_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
+
     private fun clickCheckAndWaitForToast(): String {
         compose.onNode(hasText("Cek pembaruan")).performClick()
-        compose.waitUntil(10_000) { ShadowToast.getTextOfLatestToast() != null }
+        waitOnMainLooper { ShadowToast.getTextOfLatestToast() != null }
         return ShadowToast.getTextOfLatestToast()
     }
 
@@ -63,6 +72,34 @@ class UpdateUiTest {
         assertTrue(clickCheckAndWaitForToast().startsWith("Gagal memeriksa pembaruan"))
     }
 
+    // A slow response makes the click coroutine suspend before the network call finishes, so the
+    // result comes back on a background thread unless the UI code returns to the main thread itself.
+    @Test
+    fun `slow up to date response still toasts on the main thread`() {
+        server.enqueue(MockResponse().setBody(manifest).setHeadersDelay(300, TimeUnit.MILLISECONDS))
+        showRow(updater(installed = 6))
+        assertEquals("Sudah versi terbaru", clickCheckAndWaitForToast())
+    }
+
+    @Test
+    fun `slow failed response still toasts on the main thread`() {
+        server.enqueue(MockResponse().setResponseCode(503).setHeadersDelay(300, TimeUnit.MILLISECONDS))
+        showRow(updater(installed = 6))
+        assertTrue(clickCheckAndWaitForToast().startsWith("Gagal memeriksa pembaruan"))
+    }
+
+    @Test
+    fun `slow newer version closes the sheet on the main thread`() {
+        server.enqueue(MockResponse().setBody(manifest).setHeadersDelay(300, TimeUnit.MILLISECONDS))
+        val u = updater(installed = 5)
+        var dismissedOnMain: Boolean? = null
+        showRow(u) { dismissedOnMain = Looper.myLooper() == Looper.getMainLooper() }
+        compose.onNode(hasText("Cek pembaruan")).performClick()
+        waitOnMainLooper { dismissedOnMain != null }
+        assertEquals(true, dismissedOnMain)
+        assertEquals(6, u.available.value?.versionCode)
+    }
+
     @Test
     fun `manual check with a newer version closes the sheet and raises the dialog`() {
         server.enqueue(MockResponse().setBody(manifest))
@@ -70,7 +107,7 @@ class UpdateUiTest {
         var dismissed = false
         showRow(u) { dismissed = true }
         compose.onNode(hasText("Cek pembaruan")).performClick()
-        compose.waitUntil(10_000) { dismissed }
+        waitOnMainLooper { dismissed }
         assertEquals(6, u.available.value?.versionCode)
         assertEquals(null, ShadowToast.getTextOfLatestToast())
     }
