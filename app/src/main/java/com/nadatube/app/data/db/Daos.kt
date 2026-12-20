@@ -45,21 +45,18 @@ interface TrackDao {
 
 @Dao
 interface HistoryDao {
-    @Insert
-    suspend fun insert(entry: HistoryEntity)
+    /** Replaying a track replaces its row, which moves it to the top with the new time. */
+    @Upsert
+    suspend fun upsert(entry: HistoryEntity)
+
+    @Query("DELETE FROM history WHERE videoId NOT IN (SELECT videoId FROM history ORDER BY playedAt DESC LIMIT :keep)")
+    suspend fun trim(keep: Int)
 
     @Query(
         """SELECT t.*, h.playedAt AS playedAt FROM history h JOIN tracks t ON t.videoId = h.videoId
            ORDER BY h.playedAt DESC LIMIT :limit""",
     )
     fun observeHistory(limit: Int = 200): Flow<List<HistoryWithTrack>>
-
-    /** Each track once, most recent first (for the "recently played" carousel). */
-    @Query(
-        """SELECT t.*, MAX(h.playedAt) AS playedAt FROM history h JOIN tracks t ON t.videoId = h.videoId
-           GROUP BY h.videoId ORDER BY playedAt DESC LIMIT :limit""",
-    )
-    fun observeRecentDistinct(limit: Int = 20): Flow<List<HistoryWithTrack>>
 
     @Query("DELETE FROM history")
     suspend fun clear()
@@ -88,6 +85,19 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlists WHERE id = :id")
     suspend fun get(id: Long): PlaylistEntity?
 
+    @Query("SELECT * FROM playlists WHERE id = :id")
+    fun observe(id: Long): Flow<PlaylistEntity?>
+
+    @Query(
+        """SELECT pt.playlistId AS playlistId, t.thumbnailUrl AS thumbnailUrl
+           FROM playlist_tracks pt JOIN tracks t ON t.videoId = pt.videoId
+           ORDER BY pt.playlistId, pt.position""",
+    )
+    fun observeThumbs(): Flow<List<PlaylistThumb>>
+
+    @Query("SELECT playlistId FROM playlist_tracks WHERE videoId = :videoId")
+    fun observePlaylistIdsContaining(videoId: String): Flow<List<Long>>
+
     @Query(
         """SELECT t.* FROM playlist_tracks pt JOIN tracks t ON t.videoId = pt.videoId
            WHERE pt.playlistId = :playlistId ORDER BY pt.position""",
@@ -97,8 +107,9 @@ interface PlaylistDao {
     @Query("SELECT COALESCE(MAX(position), -1) FROM playlist_tracks WHERE playlistId = :playlistId")
     suspend fun maxPosition(playlistId: Long): Int
 
+    /** Returns -1 when the track is already in the playlist. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertTrack(entry: PlaylistTrackEntity)
+    suspend fun insertTrack(entry: PlaylistTrackEntity): Long
 
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND videoId = :videoId")
     suspend fun removeTrack(playlistId: Long, videoId: String)

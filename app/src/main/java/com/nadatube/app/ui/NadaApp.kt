@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,8 +17,8 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -32,6 +33,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -47,6 +50,7 @@ import com.nadatube.app.extractor.YouTubeUrlParser
 import com.nadatube.app.sponsorblock.SponsorSkipLogic
 import com.nadatube.app.ui.collection.CollectionScreen
 import com.nadatube.app.ui.components.MiniPlayer
+import com.nadatube.app.ui.history.HistoryScreen
 import com.nadatube.app.ui.home.HomeScreen
 import com.nadatube.app.ui.library.LibraryScreen
 import com.nadatube.app.ui.player.PlayerScreen
@@ -60,7 +64,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val TABS = listOf(
     Tab("home", "Beranda", Icons.Outlined.Home, Icons.Rounded.Home),
     Tab("search", "Cari", Icons.Outlined.Search, Icons.Rounded.Search),
-    Tab("library", "Pustaka", Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic),
+    Tab("library", "Koleksi Kamu", Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic),
 )
 
 object Routes {
@@ -116,20 +120,22 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
             snackbar.showSnackbar("Dilewati: ${SponsorSkipLogic.CATEGORY_LABELS[s.category] ?: s.category} (${s.lengthMs / 1000} dtk)")
         }
     }
+    LaunchedEffect(Unit) { container.messages.collect { snackbar.showSnackbar(it) } }
     val playerError = container.player.state.collectAsState().value.error
     LaunchedEffect(playerError) { playerError?.let { snackbar.showSnackbar("Gagal memutar: $it") } }
+    val openPlaylist: (Long, String) -> Unit = { id, name -> nav.navigate(Routes.collection("local", id.toString(), name)) }
 
     Scaffold(
         containerColor = Nada.Canvas,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             AnimatedVisibility(!onPlayer, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-                Column {
+                Column(Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Nada.Canvas.copy(alpha = 0.92f), Nada.Canvas)))) {
                     MiniPlayer(container, onOpen = { nav.navigate("player") { launchSingleTop = true } })
-                    HorizontalDivider(color = Nada.Border)
-                    NavigationBar(containerColor = Nada.Card, tonalElevation = 0.dp) {
+                    NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp) {
                         TABS.forEach { tab ->
-                            val selected = route.substringBefore('?') == tab.route
+                            val base = route.substringBefore('?').substringBefore('/')
+                            val selected = base == tab.route || (tab.route == "library" && base == "history")
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -140,11 +146,11 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
                                     }
                                 },
                                 icon = { Icon(if (selected) tab.selectedIcon else tab.icon, tab.label) },
-                                label = { Text(tab.label) },
+                                label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Nada.Indigo,
-                                    selectedTextColor = Nada.Indigo,
-                                    indicatorColor = Nada.IndigoSoft,
+                                    selectedIconColor = Nada.Ink,
+                                    selectedTextColor = Nada.Ink,
+                                    indicatorColor = Color.Transparent,
                                     unselectedIconColor = Nada.Muted,
                                     unselectedTextColor = Nada.Muted,
                                 ),
@@ -164,6 +170,8 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
                             if (!openYouTubeLink(container, q) { msg -> scope.launch { snackbar.showSnackbar(msg) } }) nav.navigate(Routes.search(q))
                         },
                         onOpenPlayer = { nav.navigate("player") },
+                        onOpenHistory = { nav.navigate("history") },
+                        onOpenPlaylist = openPlaylist,
                     )
                 }
                 composable("search?q={q}", arguments = listOf(navArgument("q") { type = NavType.StringType; defaultValue = "" })) {
@@ -175,8 +183,9 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
                     )
                 }
                 composable("library") {
-                    LibraryScreen(container, onOpenPlaylist = { id, name -> nav.navigate(Routes.collection("local", id.toString(), name)) })
+                    LibraryScreen(container, onOpenPlaylist = openPlaylist, onOpenHistory = { nav.navigate("history") })
                 }
+                composable("history") { HistoryScreen(container, onBack = { nav.popBackStack() }) }
                 composable(
                     "collection/{kind}/{id}?title={title}",
                     arguments = listOf(

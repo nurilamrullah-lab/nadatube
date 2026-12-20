@@ -70,7 +70,7 @@ fun rememberTrackStates(container: AppContainer): (Track) -> TrackRowState {
     }
 }
 
-/** Floating mini-player card that sits above the bottom navigation. */
+/** Spotify-style now-playing bar floating above the bottom navigation; tap opens the full player. */
 @Composable
 fun MiniPlayer(container: AppContainer, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val state by container.player.state.collectAsState()
@@ -78,34 +78,33 @@ fun MiniPlayer(container: AppContainer, onOpen: () -> Unit, modifier: Modifier =
     val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
     Box(
         modifier
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .shadow(16.dp, RoundedCornerShape(20.dp), ambientColor = Nada.Indigo.copy(alpha = 0.25f), spotColor = Nada.Indigo.copy(alpha = 0.25f))
-            .nadaCard(20.dp)
-            .clickable(onClick = onOpen),
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .shadow(10.dp, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp))
+            .background(Nada.Elevated)
+            .clickable(onClickLabel = "Buka pemutar", onClick = onOpen),
     ) {
         Column {
-            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Artwork(track.thumbnailUrl, Modifier.size(44.dp), corner = 10.dp)
-                Spacer(Modifier.width(12.dp))
+            Row(Modifier.padding(start = 8.dp, top = 8.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Artwork(track.thumbnailUrl, Modifier.size(42.dp), corner = 4.dp)
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = MaterialTheme.typography.titleSmall, color = Nada.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, style = MaterialTheme.typography.bodySmall, color = Nada.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Box(
-                    Modifier.size(42.dp).clip(CircleShape).background(Nada.Indigo).clickable { container.player.togglePlay() },
-                    contentAlignment = Alignment.Center,
-                ) {
+                IconButton(onClick = { container.player.togglePlay() }) {
                     if (state.isBuffering) {
-                        CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        CircularProgressIndicator(Modifier.size(20.dp), color = Nada.Ink, strokeWidth = 2.dp)
                     } else {
-                        Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Putar/jeda", tint = Color.White)
+                        Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Putar/jeda", tint = Nada.Ink, modifier = Modifier.size(30.dp))
                     }
                 }
-                IconButton(onClick = { container.player.next() }) { Icon(Icons.Rounded.SkipNext, "Berikutnya", tint = Nada.InkSoft) }
+                IconButton(onClick = { container.player.next() }) { Icon(Icons.Rounded.SkipNext, "Berikutnya", tint = Nada.Ink) }
             }
-            Box(Modifier.fillMaxWidth().height(3.dp).background(Nada.IndigoSoft)) {
-                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(3.dp).background(Nada.IndigoLight))
+            Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(2.dp).clip(CircleShape).background(Nada.Ink.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(2.dp).background(Nada.Ink))
             }
+            Spacer(Modifier.height(2.dp))
         }
     }
 }
@@ -143,21 +142,20 @@ fun SegmentSeekBar(
         ) {
             widthPx = size.width
             val cy = size.height / 2
-            val h = 5.dp.toPx()
+            val h = (if (dragFraction != null) 5.dp else 4.dp).toPx()
             val r = CornerRadius(h / 2)
-            drawRoundRect(Nada.Border, Offset(0f, cy - h / 2), Size(size.width, h), r)
+            drawRoundRect(Nada.Ink.copy(alpha = 0.18f), Offset(0f, cy - h / 2), Size(size.width, h), r)
             if (durationMs > 0) {
                 val buf = (bufferedMs.toFloat() / durationMs).coerceIn(0f, 1f)
-                drawRoundRect(Nada.IndigoSoft.copy(alpha = 1f), Offset(0f, cy - h / 2), Size(size.width * buf, h), r)
-                drawRoundRect(Nada.Indigo, Offset(0f, cy - h / 2), Size(size.width * fraction, h), r)
+                drawRoundRect(Nada.Ink.copy(alpha = 0.3f), Offset(0f, cy - h / 2), Size(size.width * buf, h), r)
+                drawRoundRect(if (dragFraction != null) Nada.Accent else Nada.Ink, Offset(0f, cy - h / 2), Size(size.width * fraction, h), r)
                 segments.forEach { s ->
                     val x0 = size.width * (s.startMs.toFloat() / durationMs).coerceIn(0f, 1f)
                     val x1 = size.width * (s.endMs.toFloat() / durationMs).coerceIn(0f, 1f)
-                    drawRoundRect(Nada.Amber, Offset(x0, cy - h / 2 - 2.dp.toPx()), Size((x1 - x0).coerceAtLeast(3.dp.toPx()), h + 4.dp.toPx()), CornerRadius(3.dp.toPx()))
+                    drawRoundRect(Nada.Amber, Offset(x0, cy - h / 2), Size((x1 - x0).coerceAtLeast(3.dp.toPx()), h), CornerRadius(h / 2))
                 }
             }
-            drawCircle(Color.White, thumb.dp.toPx() + 2.dp.toPx(), Offset(size.width * fraction, cy))
-            drawCircle(Nada.Indigo, thumb.dp.toPx(), Offset(size.width * fraction, cy))
+            drawCircle(Nada.Ink, thumb.dp.toPx(), Offset(size.width * fraction, cy))
         }
         Row(Modifier.fillMaxWidth()) {
             Text(formatDuration(dragFraction?.let { (it * durationMs).toLong() } ?: positionMs), style = MaterialTheme.typography.labelMedium, color = Nada.Muted)
@@ -169,7 +167,7 @@ fun SegmentSeekBar(
 
 /** Mirrored bar waveform driven by real PCM levels from the player. */
 @Composable
-fun WaveVisualizer(levels: FloatArray, playing: Boolean, modifier: Modifier = Modifier, color: Color = Nada.Indigo) {
+fun WaveVisualizer(levels: FloatArray, playing: Boolean, modifier: Modifier = Modifier, color: Color = Nada.Accent) {
     Canvas(modifier) {
         val n = levels.size
         if (n == 0) return@Canvas

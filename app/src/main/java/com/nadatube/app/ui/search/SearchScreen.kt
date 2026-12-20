@@ -1,6 +1,6 @@
 package com.nadatube.app.ui.search
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,8 +27,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +55,7 @@ import com.nadatube.app.extractor.YouTubeUrlParser
 import com.nadatube.app.model.SearchFilter
 import com.nadatube.app.model.SearchItem
 import com.nadatube.app.ui.components.Artwork
+import com.nadatube.app.ui.components.NadaChip
 import com.nadatube.app.ui.components.TrackRow
 import com.nadatube.app.ui.components.rememberTrackStates
 import com.nadatube.app.ui.theme.Nada
@@ -100,45 +99,37 @@ fun SearchScreen(
     val badge = if (quality == StreamQuality.BEST) "160k Opus" else "70k Opus"
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
+        Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Text("Cari", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
             TextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).border(1.dp, Nada.Border, RoundedCornerShape(16.dp)),
-                placeholder = { Text("Lagu, artis, album, atau link YouTube", color = Nada.Faint) },
-                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Nada.Muted) },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                placeholder = { Text("Apa yang ingin kamu dengarkan?", color = Nada.Canvas.copy(alpha = 0.6f)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Nada.Canvas) },
                 trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Hapus", tint = Nada.Muted) }
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Hapus", tint = Nada.Canvas) }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(8.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { if (!onLink(query)) Unit }),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Nada.Card, unfocusedContainerColor = Nada.Card,
+                    focusedContainerColor = Nada.Ink, unfocusedContainerColor = Nada.Ink,
+                    focusedTextColor = Nada.Canvas, unfocusedTextColor = Nada.Canvas, cursorColor = Nada.Accent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 ),
             )
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(SearchFilter.entries) { f ->
-                FilterChip(
-                    selected = f == filter, onClick = { filter = f }, label = { Text(f.label) }, shape = CircleShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = Nada.Card, labelColor = Nada.InkSoft,
-                        selectedContainerColor = Nada.IndigoSoft, selectedLabelColor = Nada.Indigo,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(true, f == filter, borderColor = Nada.Border, selectedBorderColor = Nada.IndigoLight),
-                )
-            }
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(SearchFilter.entries) { f -> NadaChip(f.label, selected = f == filter, onClick = { filter = f }) }
         }
         Box(Modifier.fillMaxSize()) {
             when {
-                loading && results.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Nada.Indigo)
+                loading && results.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Nada.Accent)
                 error != null -> Text(error!!, color = Nada.Muted, modifier = Modifier.align(Alignment.Center).padding(24.dp))
-                query.isBlank() -> EmptyHint(Modifier.align(Alignment.Center))
+                query.isBlank() -> BrowseGenres(onPick = { query = it; filter = SearchFilter.SONGS })
                 else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                     items(results, key = { "${filter.name}-${it.id}" }) { item ->
                         when (item) {
@@ -168,27 +159,50 @@ fun SearchScreen(
 
 @Composable
 private fun CollectionRow(thumb: String?, title: String, subtitle: String, round: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(thumb, Modifier.size(56.dp), corner = if (round) 28.dp else 12.dp)
-        Spacer(Modifier.width(14.dp))
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Artwork(thumb, Modifier.size(56.dp), corner = if (round) 28.dp else 6.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Nada.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Nada.Faint)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Nada.Muted)
     }
 }
 
+private data class Genre(val label: String, val query: String, val color: Color)
+
+private val GENRES = listOf(
+    Genre("Pop Indonesia", "lagu pop indonesia terbaru", Color(0xFFDC148C)),
+    Genre("Dangdut", "dangdut koplo terpopuler", Color(0xFFE8115B)),
+    Genre("Indie", "musik indie indonesia", Color(0xFF8D67AB)),
+    Genre("Akustik", "lagu akustik santai", Color(0xFF27856A)),
+    Genre("K-Pop", "kpop hits", Color(0xFF148A08)),
+    Genre("Lofi", "lofi hip hop", Color(0xFF1E3264)),
+    Genre("Rock", "lagu rock indonesia", Color(0xFFBA5D07)),
+    Genre("Jazz", "jazz santai", Color(0xFF477D95)),
+)
+
+/** Spotify-style "Jelajahi semua" tiles shown before the user types. */
 @Composable
-private fun EmptyHint(modifier: Modifier) {
-    Column(modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Rounded.Search, null, tint = Nada.IndigoLight, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.height(12.dp))
-        Text("Temukan musik tanpa iklan", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Hasil diputar sebagai audio saja — hemat kuota, kualitas tinggi.",
-            style = MaterialTheme.typography.bodyMedium, color = Nada.Muted,
-        )
+private fun BrowseGenres(onPick: (String) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        item {
+            Text("Jelajahi semua", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
+            Text(
+                "Atau tempel link YouTube untuk langsung memutar — audio saja, tanpa iklan.",
+                style = MaterialTheme.typography.bodySmall, color = Nada.Muted, modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+        items(GENRES.chunked(2)) { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { g ->
+                    Box(
+                        Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(8.dp)).background(g.color)
+                            .clickable { onPick(g.query) }.padding(12.dp),
+                    ) { Text(g.label, style = MaterialTheme.typography.titleMedium, color = Color.White) }
+                }
+            }
+        }
     }
 }

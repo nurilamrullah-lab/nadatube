@@ -27,10 +27,10 @@ data class TrackEntity(
     }
 }
 
-@Entity(tableName = "history", indices = [Index("videoId"), Index("playedAt")])
+/** One row per track: replaying a song bumps [playedAt] instead of adding a duplicate (schema v2). */
+@Entity(tableName = "history", indices = [Index("playedAt")])
 data class HistoryEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val videoId: String,
+    @PrimaryKey val videoId: String,
     val playedAt: Long,
 )
 
@@ -51,6 +51,9 @@ data class PlaylistWithCount(
     val trackCount: Int,
     val coverUrl: String?,
 )
+
+/** Thumbnail of one playlist entry, in playlist order; used to build cover collages. */
+data class PlaylistThumb(val playlistId: Long, val thumbnailUrl: String?)
 
 @Entity(
     tableName = "playlist_tracks",

@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Equalizer
@@ -107,6 +108,7 @@ import com.nadatube.app.model.Lyrics
 import com.nadatube.app.playback.EqualizerPresets
 import com.nadatube.app.playback.SleepTimerState
 import com.nadatube.app.sponsorblock.SponsorSkipLogic
+import com.nadatube.app.ui.components.AddToPlaylistSheet
 import com.nadatube.app.ui.components.Artwork
 import com.nadatube.app.ui.components.Pill
 import com.nadatube.app.ui.components.SegmentSeekBar
@@ -130,11 +132,12 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf(Sheet.NONE) }
     var showLyrics by remember { mutableStateOf(false) }
+    var addToPlaylist by remember { mutableStateOf(false) }
     val track = state.track
 
     val context = LocalContext.current
     // Cover colour as sampled; tuned per theme below so the glow reads on white and on near-black.
-    val coverColor by produceState(Nada.IndigoLight, track?.thumbnailUrl) {
+    val coverColor by produceState(Nada.AccentLight, track?.thumbnailUrl) {
         val url = track?.thumbnailUrl ?: return@produceState
         val result = context.imageLoader.execute(ImageRequest.Builder(context).data(url).allowHardware(false).build())
         val bmp = ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap ?: return@produceState
@@ -154,7 +157,7 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
 
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(glow.copy(alpha = if (dark) 0.42f else 0.28f), Nada.Canvas, Nada.Canvas)),
+            Brush.verticalGradient(0f to glow.copy(alpha = if (dark) 0.55f else 0.35f), 0.7f to Nada.Canvas),
         ),
     ) {
         Column(
@@ -162,12 +165,12 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Tutup", modifier = Modifier.size(30.dp)) }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Tutup", tint = Nada.Ink, modifier = Modifier.size(30.dp)) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("SEDANG DIPUTAR", style = MaterialTheme.typography.labelSmall, color = Nada.Muted)
-                    Text(track?.album ?: "Audio saja · tanpa iklan", style = MaterialTheme.typography.labelMedium, color = Nada.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("SEDANG DIPUTAR", style = MaterialTheme.typography.labelSmall, color = Nada.InkSoft)
+                    Text(track?.album ?: "Audio saja · tanpa iklan", style = MaterialTheme.typography.labelLarge, color = Nada.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = { sheet = Sheet.QUEUE }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Antrean") }
+                IconButton(onClick = { sheet = Sheet.QUEUE }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Antrean", tint = Nada.Ink) }
             }
 
             if (track == null) {
@@ -180,21 +183,24 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AnimatedContent(showLyrics, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "art") { lyricsMode ->
                     if (lyricsMode) LyricsView(lyrics, state.positionMs, onSeek = container.player::seekTo)
-                    else Disc(track.thumbnailUrl, state.isPlaying, glow)
+                    else CoverArt(track.thumbnailUrl)
                 }
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, style = MaterialTheme.typography.titleLarge, color = Nada.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, style = MaterialTheme.typography.bodyLarge, color = Nada.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { addToPlaylist = true }) {
+                    Icon(Icons.Rounded.AddCircleOutline, "Tambah ke playlist", tint = Nada.Ink, modifier = Modifier.size(28.dp))
                 }
                 val fav = track.videoId in favorites
                 IconButton(onClick = { scope.launch { container.library.setFavorite(track, !fav) } }) {
-                    Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorit", tint = if (fav) Nada.Rose else Nada.Muted)
+                    Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favorit", tint = if (fav) Nada.Accent else Nada.Ink, modifier = Modifier.size(28.dp))
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             val offline = downloads.firstOrNull { it.track.videoId == track.videoId && it.isPlayable }
             val stream = selected[track.videoId]
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -210,43 +216,34 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
                     Pill("SB ${formatDuration(SponsorSkipLogic.totalSkippableMs(segments))}", color = Nada.AmberInk, background = Nada.AmberSoft)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            WaveVisualizer(levels, state.isPlaying, Modifier.fillMaxWidth().height(36.dp), color = Nada.IndigoLight)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
+            WaveVisualizer(levels, state.isPlaying, Modifier.fillMaxWidth().height(28.dp), color = Nada.Ink.copy(alpha = 0.6f))
+            Spacer(Modifier.height(4.dp))
             SegmentSeekBar(state.positionMs, state.bufferedMs, state.durationMs, segments, container.player::seekTo, Modifier.fillMaxWidth())
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                IconButton(onClick = container.player::toggleShuffle) {
-                    Icon(Icons.Rounded.Shuffle, "Acak", tint = if (state.shuffle) Nada.Indigo else Nada.Muted)
-                }
+                ToggleIcon(Icons.Rounded.Shuffle, "Acak", state.shuffle, container.player::toggleShuffle)
                 IconButton(onClick = container.player::previous, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Sebelumnya", tint = Nada.Ink, modifier = Modifier.size(36.dp))
+                    Icon(Icons.Rounded.SkipPrevious, "Sebelumnya", tint = Nada.Ink, modifier = Modifier.size(40.dp))
                 }
                 Box(
-                    Modifier.size(76.dp).shadow(14.dp, CircleShape, ambientColor = Nada.Indigo, spotColor = Nada.Indigo)
-                        .clip(CircleShape).background(Brush.linearGradient(listOf(Nada.IndigoLight, Nada.Indigo)))
-                        .clickable { container.player.togglePlay() },
+                    Modifier.size(68.dp).clip(CircleShape).background(Nada.Ink).clickable { container.player.togglePlay() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (state.isBuffering) CircularProgressIndicator(Modifier.size(30.dp), color = Color.White, strokeWidth = 3.dp)
-                    else Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Putar/jeda", tint = Color.White, modifier = Modifier.size(40.dp))
+                    if (state.isBuffering) CircularProgressIndicator(Modifier.size(28.dp), color = Nada.Canvas, strokeWidth = 3.dp)
+                    else Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Putar/jeda", tint = Nada.Canvas, modifier = Modifier.size(40.dp))
                 }
                 IconButton(onClick = container.player::next, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Berikutnya", tint = Nada.Ink, modifier = Modifier.size(36.dp))
+                    Icon(Icons.Rounded.SkipNext, "Berikutnya", tint = Nada.Ink, modifier = Modifier.size(40.dp))
                 }
-                IconButton(onClick = container.player::cycleRepeat) {
-                    Icon(
-                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Ulang",
-                        tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) Nada.Indigo else Nada.Muted,
-                    )
-                }
+                ToggleIcon(
+                    if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Ulang",
+                    state.repeatMode != Player.REPEAT_MODE_OFF, container.player::cycleRepeat,
+                )
             }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Nada.Card).border(1.dp, Nada.Border, RoundedCornerShape(18.dp)).padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 ActionButton(Icons.Rounded.Speed, "${"%.2f".format(state.speed).trimEnd('0').trimEnd('.')}x", state.speed != 1f) { sheet = Sheet.SPEED }
                 ActionButton(Icons.Rounded.Equalizer, "EQ", container.settings.equalizer.collectAsState().value.enabled) { sheet = Sheet.EQ }
                 ActionButton(
@@ -267,6 +264,7 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
         }
     }
 
+    if (addToPlaylist && track != null) AddToPlaylistSheet(track, container) { addToPlaylist = false }
     when (sheet) {
         Sheet.EQ -> EqualizerSheet(container) { sheet = Sheet.NONE }
         Sheet.SLEEP -> SleepTimerSheet(container) { sheet = Sheet.NONE }
@@ -276,46 +274,33 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
     }
 }
 
+/** Shuffle/repeat: green with a small dot when active (Spotify convention). */
 @Composable
-private fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
-    Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, label, tint = if (active) Nada.Indigo else Nada.InkSoft, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) Nada.Indigo else Nada.Muted, maxLines = 1)
+private fun ToggleIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        IconButton(onClick = onClick) { Icon(icon, label, tint = if (active) Nada.Accent else Nada.Ink, modifier = Modifier.size(26.dp)) }
+        Box(Modifier.size(4.dp).clip(CircleShape).background(if (active) Nada.Accent else Color.Transparent))
     }
 }
 
-/** Cover art as a spinning disc with vinyl grooves, sitting in an ambient glow of the cover's colour. */
 @Composable
-private fun Disc(url: String?, playing: Boolean, glow: Color) {
-    val t = rememberInfiniteTransition(label = "disc")
-    val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart), label = "angle")
-    var frozen by remember { mutableFloatStateOf(0f) }
-    if (playing) frozen = angle
+private fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, label, tint = if (active) Nada.Accent else Nada.InkSoft, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (active) Nada.Accent else Nada.Muted, maxLines = 1)
+    }
+}
+
+/** Large rounded cover art, Spotify-style. */
+@Composable
+private fun CoverArt(url: String?) {
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val size = minOf(maxWidth, maxHeight, 320.dp)
-        Canvas(Modifier.size(size * 1.25f)) {
-            drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.55f), glow.copy(alpha = 0.18f), Color.Transparent)), radius = this.size.minDimension / 2)
-        }
-        Box(
-            Modifier.size(size).shadow(24.dp, CircleShape, ambientColor = glow, spotColor = glow)
-                .clip(CircleShape).background(Color(0xFF111827)).rotate(frozen),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val r = this.size.minDimension / 2
-                var rr = r * 0.96f
-                while (rr > r * 0.62f) {
-                    drawCircle(Color.White.copy(alpha = 0.05f), rr, style = Stroke(1f))
-                    rr -= 5f
-                }
-            }
-            Artwork(url, Modifier.size(size * 0.62f).clip(CircleShape), corner = size)
-            Box(Modifier.size(size * 0.09f).clip(CircleShape).background(Nada.Canvas).border(2.dp, Color(0xFF111827).copy(alpha = 0.4f), CircleShape))
-        }
+        val size = minOf(maxWidth, maxHeight - 16.dp, 360.dp)
+        Artwork(url, Modifier.size(size).shadow(24.dp, RoundedCornerShape(8.dp)), corner = 8.dp)
     }
 }
 
@@ -341,7 +326,7 @@ private fun LyricsView(lyrics: Lyrics?, positionMs: Long, onSeek: (Long) -> Unit
                         style = if (isActive) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
                         color = when {
-                            isActive -> Nada.Indigo
+                            isActive -> Nada.Accent
                             i < active -> Nada.Faint
                             else -> Nada.InkSoft
                         },
@@ -367,7 +352,7 @@ private fun EqualizerSheet(container: AppContainer, onDismiss: () -> Unit) {
                     Text("Equalizer 10-band", style = MaterialTheme.typography.titleLarge)
                     Text("DynamicsProcessing dengan limiter anti-clipping", style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
                 }
-                Switch(eq.enabled, { v -> container.settings.updateEqualizer { it.copy(enabled = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = Nada.Indigo))
+                Switch(eq.enabled, { v -> container.settings.updateEqualizer { it.copy(enabled = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = Nada.Accent))
             }
             Spacer(Modifier.height(12.dp))
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -377,7 +362,7 @@ private fun EqualizerSheet(container: AppContainer, onDismiss: () -> Unit) {
                         selected = eq.presetName == p.name,
                         onClick = { container.settings.updateEqualizer { it.copy(enabled = true, presetName = p.name, gainsDb = p.gainsDb) } },
                         label = { Text(p.label) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Nada.IndigoSoft, selectedLabelColor = Nada.Indigo),
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Nada.AccentSoft, selectedLabelColor = Nada.Accent),
                     )
                 }
             }
@@ -398,7 +383,7 @@ private fun EqualizerSheet(container: AppContainer, onDismiss: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Text("Bass boost ${"%.0f".format(eq.bassBoostDb)} dB", style = MaterialTheme.typography.titleSmall)
             Slider(eq.bassBoostDb, { v -> container.settings.updateEqualizer { it.copy(bassBoostDb = v) } }, valueRange = 0f..8f, enabled = eq.enabled,
-                colors = SliderDefaults.colors(thumbColor = Nada.Indigo, activeTrackColor = Nada.Indigo))
+                colors = SliderDefaults.colors(thumbColor = Nada.Accent, activeTrackColor = Nada.Accent))
             SettingRow("Normalisasi volume", "Samakan kenyaringan antar lagu (data loudness YouTube)", eq.normalize) { v ->
                 container.settings.updateEqualizer { it.copy(normalize = v) }
             }
@@ -424,7 +409,7 @@ private fun SettingRow(title: String, subtitle: String, checked: Boolean, onChan
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
         }
-        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Nada.Indigo))
+        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Nada.Accent))
     }
 }
 
@@ -445,7 +430,7 @@ private fun VerticalSlider(value: Float, enabled: Boolean, onChange: (Float) -> 
             },
     ) {
         val cx = size.width / 2
-        val color = if (enabled) Nada.Indigo else Nada.Faint
+        val color = if (enabled) Nada.Accent else Nada.Faint
         drawLine(Nada.Border, Offset(cx, 0f), Offset(cx, size.height), strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         val mid = size.height / 2
         val y = mid - (value / range) * mid
@@ -459,13 +444,13 @@ private fun VerticalSlider(value: Float, enabled: Boolean, onChange: (Float) -> 
 private fun SpeedSheetContent(speed: Float, onSpeed: (Float) -> Unit) {
     Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
         Text("Kecepatan putar", style = MaterialTheme.typography.titleLarge)
-        Text("${"%.2f".format(speed)}x", style = MaterialTheme.typography.displaySmall, color = Nada.Indigo)
+        Text("${"%.2f".format(speed)}x", style = MaterialTheme.typography.displaySmall, color = Nada.Accent)
         Slider(speed, { onSpeed((kotlin.math.round(it * 20) / 20f)) }, valueRange = 0.5f..2f, steps = 29,
-            colors = SliderDefaults.colors(thumbColor = Nada.Indigo, activeTrackColor = Nada.Indigo))
+            colors = SliderDefaults.colors(thumbColor = Nada.Accent, activeTrackColor = Nada.Accent))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
                 FilterChip(selected = speed == s, onClick = { onSpeed(s) }, label = { Text("${s}x") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Nada.IndigoSoft, selectedLabelColor = Nada.Indigo))
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Nada.AccentSoft, selectedLabelColor = Nada.Accent))
             }
         }
     }
@@ -532,7 +517,7 @@ private fun QueueSheet(container: AppContainer, onDismiss: () -> Unit) {
                     Artwork(t.thumbnailUrl, Modifier.size(44.dp).aspectRatio(1f), corner = 10.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(t.title, style = MaterialTheme.typography.titleSmall, color = if (i == state.queueIndex) Nada.Indigo else Nada.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(t.title, style = MaterialTheme.typography.titleSmall, color = if (i == state.queueIndex) Nada.Accent else Nada.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(t.artist, style = MaterialTheme.typography.bodySmall, color = Nada.Muted, maxLines = 1)
                     }
                     Text(formatDuration(t.durationMs), style = MaterialTheme.typography.labelMedium, color = Nada.Faint, textAlign = TextAlign.End)

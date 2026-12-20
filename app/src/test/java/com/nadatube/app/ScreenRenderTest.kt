@@ -1,5 +1,6 @@
 package com.nadatube.app
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -72,7 +73,9 @@ class ScreenRenderTest {
         val songs = runBlocking { container.innerTube.search("coldplay", SearchFilter.SONGS).items.filterIsInstance<SearchItem.Song>().map { it.track } }
         val now = songs[4]
         runBlocking {
-            songs.take(6).reversed().forEach { container.library.recordPlay(it) }
+            container.library.clearHistory()
+            songs.take(6).reversed().forEach { container.library.recordPlay(it); Thread.sleep(5) }
+            container.library.recordPlay(songs[2]) // replay: moves to the top, no duplicate
             songs.take(4).forEach { container.library.setFavorite(it, true) }
             val pl = container.library.createPlaylist("Perjalanan Malam")
             songs.drop(2).take(5).forEach { container.library.addToPlaylist(pl, it) }
@@ -108,13 +111,15 @@ class ScreenRenderTest {
         shot("1_home")
 
         compose.onNode(hasText("Cari")).performClick()
+        waitFor("Jelajahi semua")
+        settle(1_500)
+        shot("2_search_browse")
         compose.onNode(hasSetTextAction()).performTextInput("coldplay")
         waitFor("HQ", 30_000)
         settle()
         shot("2_search")
 
-        compose.onAllNodes(hasText(songs[1].title))[0].performClick()
-        // the first row tap starts playback; reopen with our fake state via the mini player
+        // open the player with a deterministic fake state
         compose.runOnUiThread {
             container.player.overrideStateForTest(
                 PlayerUiState(track = now, isPlaying = true, positionMs = 74_000, bufferedMs = 120_000, durationMs = now.durationMs, queue = songs),
@@ -125,6 +130,16 @@ class ScreenRenderTest {
         settle()
         shot("3_player")
 
+        compose.onNode(hasContentDescription("Tambah ke playlist")).performClick()
+        waitFor("Tambahkan ke playlist")
+        settle(1_500)
+        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/3_add_to_playlist.png")
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        settle(800)
+        compose.activityRule.scenario.onActivity { it.openPlayer.value = true }
+        waitFor("SEDANG DIPUTAR")
+        settle(800)
+
         compose.onNode(hasText("EQ")).performClick()
         waitFor("Equalizer 10-band")
         settle(1_500)
@@ -134,42 +149,43 @@ class ScreenRenderTest {
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         settle(800)
 
-        compose.onNode(hasText("Pustaka")).performClick()
-        waitFor("Penyimpanan")
+        compose.onNode(hasText("Koleksi Kamu") and hasClickAction()).performClick()
+        waitFor("Perjalanan Malam")
         settle()
         shot("5_library")
 
-        // ---- dark theme: the same screens, plus the picker
-        container.settings.setThemeMode(com.nadatube.app.ui.theme.ThemeMode.DARK)
-        settle(1_500)
-        shot("5_library_dark")
-
-        compose.onNode(hasText("Beranda")).performClick()
-        waitFor("dan lainnya")
+        compose.onAllNodes(hasText("Perjalanan Malam"))[0].performClick()
+        waitFor("Playlist kamu")
         settle()
-        shot("1_home_dark")
-
-        compose.onNode(hasContentDescription("Pilih tema", substring = true)).performClick()
-        waitFor("Ikuti Sistem")
-        settle(1_500)
-        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/6_theme_picker_dark.png")
-        compose.onNode(hasText("Terang (Light)")).performClick()
-        settle(1_500)
-        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/6_theme_picker_light.png")
-        compose.onNode(hasText("Gelap (Dark)")).performClick()
-        settle(800)
+        shot("6_playlist")
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         settle(800)
 
-        compose.activityRule.scenario.onActivity { it.openPlayer.value = true }
-        waitFor("SEDANG DIPUTAR")
+        compose.onAllNodes(hasText("Baru Diputar"))[0].performClick()
+        waitFor("Baru saja")
         settle()
-        shot("3_player_dark")
+        shot("7_history")
+        compose.onNode(hasContentDescription("Hapus riwayat")).performClick()
+        waitFor("Hapus riwayat?")
+        settle(800)
+        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/7_history_clear_confirm.png")
+        compose.onNode(hasText("Batal")).performClick()
+        settle(500)
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        settle(800)
 
-        compose.onNode(hasText("EQ")).performClick()
-        waitFor("Equalizer 10-band")
+        // ---- light theme stays available from the picker
+        compose.onNode(hasText("Beranda")).performClick()
+        waitFor("dan lainnya")
+        compose.onNode(hasContentDescription("Pilih tema", substring = true)).performClick()
+        waitFor("Ikuti Sistem")
         settle(1_500)
-        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/4_equalizer_dark.png")
+        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/8_theme_picker.png")
+        compose.onNode(hasText("Terang (Light)")).performClick()
+        settle(1_500)
+        com.github.takahirom.roborazzi.captureScreenRoboImage("screenshots/8_theme_picker_light.png")
+        container.settings.setThemeMode(com.nadatube.app.ui.theme.ThemeMode.DARK)
+        settle(800)
     }
 
     private fun feedVisualizer() {

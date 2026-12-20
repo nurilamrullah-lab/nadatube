@@ -39,9 +39,9 @@ class ThemeTest {
     }
 
     @Test
-    fun `unknown or missing stored value falls back to system default`() {
-        assertEquals(ThemeMode.SYSTEM, ThemeMode.of(null))
-        assertEquals(ThemeMode.SYSTEM, ThemeMode.of("PURPLE"))
+    fun `unknown or missing stored value falls back to the Spotify-style dark theme`() {
+        assertEquals(ThemeMode.DARK, ThemeMode.of(null))
+        assertEquals(ThemeMode.DARK, ThemeMode.of("PURPLE"))
         ThemeMode.entries.forEach { assertEquals(it, ThemeMode.of(it.name)) }
     }
 
@@ -61,12 +61,12 @@ class ThemeTest {
         ctx.getSharedPreferences("nadatube_settings", 0).edit().clear().commit()
 
         val first = SettingsStore(ctx)
-        assertEquals("fresh install follows the system", ThemeMode.SYSTEM, first.themeMode.value)
-        first.setThemeMode(ThemeMode.DARK)
-        assertEquals(ThemeMode.DARK, first.themeMode.value)
+        assertEquals("fresh install starts dark", ThemeMode.DARK, first.themeMode.value)
+        first.setThemeMode(ThemeMode.SYSTEM)
+        assertEquals(ThemeMode.SYSTEM, first.themeMode.value)
 
         val reopened = SettingsStore(ctx)
-        assertEquals(ThemeMode.DARK, reopened.themeMode.value)
+        assertEquals(ThemeMode.SYSTEM, reopened.themeMode.value)
         reopened.setThemeMode(ThemeMode.LIGHT)
         assertEquals(ThemeMode.LIGHT, SettingsStore(ctx).themeMode.value)
     }
@@ -78,7 +78,10 @@ class ThemeTest {
         assertEquals(0xF8F9FA, rgb(LightPalette.canvas))
         assertEquals(0xFFFFFF, rgb(LightPalette.card))
         assertEquals(0xE5E7EB, rgb(LightPalette.border))
-        assertEquals(0x4F46E5, rgb(LightPalette.indigo))
+        assertEquals(0x1DB954, rgb(DarkPalette.accent))
+        assertEquals(0x181818, rgb(DarkPalette.card))
+        assertEquals(0x232323, rgb(DarkPalette.elevated))
+        assertEquals(0xFFFFFF, rgb(DarkPalette.ink))
         assertEquals(0x121212, rgb(DarkPalette.canvas))
         assertTrue("dark cards are lighter than the canvas for separation", ColorMath.luminance(rgb(DarkPalette.card)) > ColorMath.luminance(rgb(DarkPalette.canvas)))
     }
@@ -92,12 +95,12 @@ class ThemeTest {
                 assertTrue("$name ink/surface ${c(p.ink, surface)}", c(p.ink, surface) >= 12.0)
                 assertTrue("$name inkSoft ${c(p.inkSoft, surface)}", c(p.inkSoft, surface) >= 7.0)
                 assertTrue("$name muted ${c(p.muted, surface)}", c(p.muted, surface) >= 4.5)
-                assertTrue("$name accent icons ${c(p.indigo, surface)}", c(p.indigo, surface) >= 3.0)
+                assertTrue("$name accent icons ${c(p.accent, surface)}", c(p.accent, surface) >= 3.0)
                 assertTrue("$name rose ${c(p.rose, surface)}", c(p.rose, surface) >= 3.0)
                 assertTrue("$name green ${c(p.green, surface)}", c(p.green, surface) >= 3.0)
             }
-            assertTrue("$name white on indigo buttons ${c(Color.White, p.indigo)}", c(Color.White, p.indigo) >= 4.4)
-            assertTrue("$name indigoInk on soft ${c(p.indigoInk, p.indigoSoft)}", c(p.indigoInk, p.indigoSoft) >= 4.5)
+            assertTrue("$name onAccent on accent buttons ${c(p.onAccent, p.accent)}", c(p.onAccent, p.accent) >= 4.4)
+            assertTrue("$name accentInk on soft ${c(p.accentInk, p.accentSoft)}", c(p.accentInk, p.accentSoft) >= 4.5)
             assertTrue("$name amberInk on soft ${c(p.amberInk, p.amberSoft)}", c(p.amberInk, p.amberSoft) >= 4.5)
             assertTrue("$name green on greenSoft ${c(p.green, p.greenSoft)}", c(p.green, p.greenSoft) >= 3.0)
             assertTrue("$name border is visible but subtle", c(p.border, p.card) in 1.1..2.5)
