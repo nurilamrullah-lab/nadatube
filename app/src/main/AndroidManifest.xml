@@ -17,6 +17,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NadaTube">
 
+        <!-- Android Auto: NadaTube is a media app browsed through PlaybackService -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -41,7 +46,14 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Thumbnails as content:// URIs; Android Auto doesn't load web artwork in browse lists -->
+        <provider
+            android:name=".playback.ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
     </application>
 </manifest>

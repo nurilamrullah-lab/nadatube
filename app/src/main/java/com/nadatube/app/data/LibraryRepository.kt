@@ -26,6 +26,8 @@ class LibraryRepository(
 
     suspend fun remember(track: Track) = db.tracks().save(TrackEntity.from(track))
 
+    suspend fun track(videoId: String): Track? = db.tracks().get(videoId)?.toTrack()
+
     /** Records a play: a track already in history moves to the top instead of being duplicated. */
     suspend fun recordPlay(track: Track) = db.withTransaction {
         remember(track)
