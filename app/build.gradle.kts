@@ -13,8 +13,8 @@ android {
         applicationId = "com.nadatube.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.3.1"
+        versionCode = 8
+        versionName = "1.4.0"
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://168.110.216.189.sslip.io/unduh/nadatube-version.json\"")
         vectorDrawables { useSupportLibrary = true }
     }
