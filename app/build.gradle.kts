@@ -13,14 +13,34 @@ android {
         applicationId = "com.nadatube.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "1.6.0"
+        versionCode = 11
+        versionName = "1.6.1"
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://168.110.216.189.sslip.io/unduh/nadatube-version.json\"")
         vectorDrawables { useSupportLibrary = true }
     }
 
+    // CI supplies a fixed PKCS12 key through env vars so every APK can update the previous one in place.
+    // Without them (local developer builds) Gradle falls back to the per-machine debug key.
+    val keystorePath = System.getenv("NADATUBE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (keystorePath != null) {
+            create("nadatube") {
+                storeFile = file(keystorePath)
+                storeType = "pkcs12"
+                storePassword = System.getenv("NADATUBE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("NADATUBE_KEY_ALIAS")
+                keyPassword = System.getenv("NADATUBE_KEY_PASSWORD")
+            }
+        }
+    }
+    val fixedSigning = signingConfigs.findByName("nadatube")
+
     buildTypes {
+        debug {
+            if (fixedSigning != null) signingConfig = fixedSigning
+        }
         release {
+            signingConfig = fixedSigning ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

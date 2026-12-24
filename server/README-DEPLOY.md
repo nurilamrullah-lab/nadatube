@@ -6,7 +6,9 @@ Aplikasi NadaTube (mulai 1.3.0) mengecek pembaruan dari:
 - APK: `https://168.110.216.189.sslip.io/unduh/NadaTube.apk` → file server `/var/www/unduh/NadaTube.apk`
 
 Aplikasi hanya menampilkan dialog "Pembaruan tersedia" bila `versionCode` di manifest **lebih besar** dari
-`versionCode` aplikasi yang terpasang. Tombol "Unduh pembaruan" membuka URL APK di browser.
+`versionCode` aplikasi yang terpasang. Mulai 1.6.1, tombol "Unduh & pasang" mengunduh APK di dalam aplikasi
+(ke cache internal, bukan folder Download), memeriksa bahwa file itu paket NadaTube dengan `versionCode` sama
+dengan manifest, lalu membuka pemasang Android. Browser hanya dipakai bila pengguna memilih "Unduh lewat browser".
 
 ## ⚠️ Urutan itu penting
 
@@ -19,8 +21,15 @@ versinya sama) atau mendapat 404 / file setengah jadi selama APK masih diunggah.
 ## Langkah
 
 1. **Naikkan versi** di `app/build.gradle.kts` (`versionCode` wajib naik, `versionName` menyesuaikan).
-2. **Build APK** yang ditandatangani dengan **kunci (keystore) yang sama** seperti APK yang sudah terpasang
-   di perangkat pengguna. Kunci berbeda → Android menolak memasang pembaruan ("Aplikasi tidak terpasang").
+2. **Ambil APK dari CI** (artifact `nadatube-debug-apk` atau lampiran GitHub Release tag `v*`). CI selalu
+   menandatanganinya dengan **kunci rilis tetap** dari secret `NADATUBE_KEYSTORE_*`, dan langkah
+   "Verify APK signing certificate" mencetak SHA-256 sertifikatnya. Jangan upload APK hasil build lokal:
+   tanpa secret itu Gradle memakai kunci debug, dan Android menolak memasangnya di atas versi resmi
+   ("Aplikasi tidak terpasang" / paket bentrok). Cek sertifikat sebelum upload:
+
+   ```bash
+   apksigner verify --print-certs NadaTube.apk | grep 'SHA-256'
+   ```
 3. **Cek versi APK** sebelum upload (harus sama dengan yang akan ditulis di manifest):
 
    ```bash
@@ -41,7 +50,8 @@ versinya sama) atau mendapat 404 / file setengah jadi selama APK masih diunggah.
    ```
 
 6. **Edit `server/nadatube-version.json`**: samakan `versionCode`/`versionName` dengan APK, tulis `notes`
-   singkat Bahasa Indonesia. Validasi JSON-nya:
+   (ringkasan satu-dua kalimat) dan `changelog` (satu butir singkat per perubahan **nyata** di versi itu,
+   Bahasa Indonesia). Validasi JSON-nya:
 
    ```bash
    python3 -m json.tool server/nadatube-version.json
@@ -67,14 +77,17 @@ versinya sama) atau mendapat 404 / file setengah jadi selama APK masih diunggah.
 
 ```json
 {
-  "versionCode": 6,
-  "versionName": "1.3.0",
+  "versionCode": 11,
+  "versionName": "1.6.1",
   "url": "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
-  "notes": "Catatan rilis singkat Bahasa Indonesia"
+  "notes": "Ringkasan rilis satu-dua kalimat",
+  "changelog": ["Perubahan pertama", "Perubahan kedua"]
 }
 ```
 
 - `versionCode` (wajib, bilangan bulat > 0) dan `url` (wajib, `https://`) — manifest tanpa keduanya diabaikan.
+- `changelog` (opsional) tampil sebagai daftar butir di dialog. Manifest tanpa `changelog` tetap jalan; dialog
+  hanya menampilkan `notes`.
 - Field lain yang tidak dikenal diabaikan aplikasi.
 - Jika manifest tidak ada, tidak valid, atau server mati, aplikasi diam saja saat dibuka (cek manual akan
   menampilkan pesan gagal).

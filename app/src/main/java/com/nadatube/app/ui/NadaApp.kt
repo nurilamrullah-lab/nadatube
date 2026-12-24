@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -59,8 +58,7 @@ import com.nadatube.app.ui.player.KaraokeScreen
 import com.nadatube.app.ui.player.PlayerScreen
 import com.nadatube.app.ui.search.SearchScreen
 import com.nadatube.app.ui.theme.Nada
-import com.nadatube.app.ui.update.UpdateDialog
-import com.nadatube.app.ui.update.openUpdateUrl
+import com.nadatube.app.ui.update.UpdatePrompt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -130,18 +128,8 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
     LaunchedEffect(playerError) { playerError?.let { snackbar.showSnackbar("Gagal memutar: $it") } }
     val openPlaylist: (Long, String) -> Unit = { id, name -> nav.navigate(Routes.collection("local", id.toString(), name)) }
 
-    val update by container.updater.available.collectAsState()
-    val context = LocalContext.current
-    update?.let { manifest ->
-        UpdateDialog(
-            manifest,
-            installedVersionName = BuildConfig.VERSION_NAME,
-            onDownload = {
-                container.updater.dismiss()
-                if (!openUpdateUrl(context, manifest.url)) scope.launch { snackbar.showSnackbar("Tidak ada browser untuk membuka tautan unduhan") }
-            },
-            onLater = { container.updater.dismiss() },
-        )
+    UpdatePrompt(container.updater, container.updateInstaller, BuildConfig.VERSION_NAME) { msg ->
+        scope.launch { snackbar.showSnackbar(msg) }
     }
 
     Scaffold(
