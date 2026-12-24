@@ -153,8 +153,25 @@ class AutoBrowseTreeTest {
         assertNull(tree.lastSearchResults("lain"))
 
         val queue = tree.resolveQueue("${AutoBrowseTree.SEARCH}/s2")!!
-        assertEquals(1, queue.startIndex)
+        // A search pick plays alone and continues with related songs, not the other results.
+        assertEquals(AutoQueue(listOf(track("s2")), 0, autoplay = true), queue)
         assertEquals(1, lib.searches)
+    }
+
+    @Test
+    fun `voice search plays the top result with autoplay, lists play as lists`() = runBlocking {
+        lib.searchResult = { listOf(track("s1"), track("s2")) }
+        assertEquals(AutoQueue(listOf(track("s1")), 0, autoplay = true), tree.resolveSearchQueue("dahlia"))
+
+        lib.recent = listOf(track("a"), track("b"), track("c"))
+        assertEquals(AutoQueue(lib.recent, 1, autoplay = false), tree.resolveQueue("${AutoBrowseTree.RECENT}/b"))
+    }
+
+    @Test
+    fun `autoplay mark survives on player items and lists stay unmarked`() {
+        assertTrue(MediaItems.isAutoplay(MediaItems.from(track("a"), autoplay = true)))
+        assertFalse(MediaItems.isAutoplay(MediaItems.from(track("a"))))
+        assertEquals(track("a"), MediaItems.toTrack(MediaItems.from(track("a"), autoplay = true)).copy(album = null))
     }
 
     @Test

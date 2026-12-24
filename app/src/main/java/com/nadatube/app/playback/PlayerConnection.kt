@@ -9,7 +9,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.nadatube.app.data.LibraryRepository
-import com.nadatube.app.extractor.InnerTubeClient
 import com.nadatube.app.model.SponsorSegment
 import com.nadatube.app.model.Track
 import kotlinx.coroutines.CoroutineScope
@@ -48,13 +47,11 @@ class PlayerConnection(
     private val context: Context,
     private val scope: CoroutineScope,
     private val library: LibraryRepository,
-    private val innerTube: InnerTubeClient,
 ) {
     private var controller: MediaController? = null
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
     private var progressJob: Job? = null
-    private var radioJob: Job? = null
     private val pending = mutableListOf<(MediaController) -> Unit>()
 
     fun connect() {
@@ -81,18 +78,19 @@ class PlayerConnection(
 
     // ---------------------------------------------------------------- commands
 
-    /** Plays [tracks] from [startIndex]. A single track is extended with an automix radio. */
+    /**
+     * Plays [tracks] from [startIndex]. With [withRadio] (default for a single song, e.g. from search)
+     * the service keeps the queue going with related songs; lists play as given and end.
+     */
     fun play(tracks: List<Track>, startIndex: Int = 0, withRadio: Boolean = tracks.size == 1) {
         if (tracks.isEmpty()) return
-        radioJob?.cancel()
         scope.launch {
-            val items = tracks.map { toMediaItem(it) }
+            val items = tracks.map { toMediaItem(it, autoplay = withRadio) }
             withController { c ->
                 c.setMediaItems(items, startIndex, 0L)
                 c.prepare()
                 c.play()
             }
-            if (withRadio) appendRadio(tracks[startIndex])
         }
     }
 
@@ -141,21 +139,9 @@ class PlayerConnection(
 
     fun setSpeed(speed: Float) = withController { it.playbackParameters = PlaybackParameters(speed.coerceIn(0.5f, 2f)) }
 
-    private suspend fun toMediaItem(track: Track): MediaItem {
+    private suspend fun toMediaItem(track: Track, autoplay: Boolean = false): MediaItem {
         library.remember(track)
-        return MediaItems.from(track, library.offlineFile(track.videoId)?.absolutePath)
-    }
-
-    private fun appendRadio(seed: Track) {
-        radioJob = scope.launch {
-            val radio = runCatching { innerTube.radio(seed.videoId) }.getOrNull().orEmpty()
-                .filter { it.videoId != seed.videoId }.take(30)
-            if (radio.isEmpty()) return@launch
-            val items = radio.map { toMediaItem(it) }
-            withController { c ->
-                if (c.currentMediaItem?.mediaId == seed.videoId) c.addMediaItems(items)
-            }
-        }
+        return MediaItems.from(track, library.offlineFile(track.videoId)?.absolutePath, autoplay)
     }
 
     // ---------------------------------------------------------------- state

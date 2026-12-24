@@ -19,8 +19,11 @@ interface AutoLibrary {
     suspend fun search(query: String): List<Track>
 }
 
-/** A queue to hand to the player: [tracks] starting at [startIndex]. */
-data class AutoQueue(val tracks: List<Track>, val startIndex: Int)
+/**
+ * A queue to hand to the player: [tracks] starting at [startIndex]. With [autoplay] the player keeps
+ * appending related songs instead of ending (see [RelatedQueue]).
+ */
+data class AutoQueue(val tracks: List<Track>, val startIndex: Int, val autoplay: Boolean = false)
 
 /**
  * Browse tree for Android Auto (MediaLibraryService):
@@ -89,25 +92,30 @@ class AutoBrowseTree(
         lastSearch.takeIf { it.first == query.trim() }?.second?.map { song(SEARCH, it) }
 
     /**
-     * What to play for a car-selected [mediaId]: a song plays from its position in its list, a
-     * list plays from the top. Null when nothing playable matches.
+     * What to play for a car-selected [mediaId]: a song in a list (Baru Diputar, playlist, Koleksi)
+     * plays from its position in that list, a list plays from the top. A search result plays alone
+     * followed by related songs, not by the other results. Null when nothing playable matches.
      */
     suspend fun resolveQueue(mediaId: String): AutoQueue? {
         parseSong(mediaId)?.let { (parent, videoId) ->
-            val list = if (parent == SEARCH) lastSearch.second else tracksOf(parent).orEmpty()
+            if (parent == SEARCH) {
+                val track = lastSearch.second.firstOrNull { it.videoId == videoId } ?: library.track(videoId)
+                return track?.let { AutoQueue(listOf(it), 0, autoplay = true) }
+            }
+            val list = tracksOf(parent).orEmpty()
             val index = list.indexOfFirst { it.videoId == videoId }
             if (index >= 0) return AutoQueue(list, index)
-            return library.track(videoId)?.let { AutoQueue(listOf(it), 0) }
+            return library.track(videoId)?.let { AutoQueue(listOf(it), 0, autoplay = true) }
         }
         tracksOf(mediaId)?.let { list -> return list.takeIf { it.isNotEmpty() }?.let { AutoQueue(it, 0) } }
         // A bare videoId, e.g. an external controller replaying an item from the current queue.
-        return library.track(mediaId)?.let { AutoQueue(listOf(it), 0) }
+        return library.track(mediaId)?.let { AutoQueue(listOf(it), 0, autoplay = true) }
     }
 
-    /** Voice "play …" requests: queue the song results for [query]. */
+    /** Voice "play …" requests: the top song result, followed by related songs. */
     suspend fun resolveSearchQueue(query: String): AutoQueue? {
         search(query)
-        return lastSearch.second.takeIf { it.isNotEmpty() }?.let { AutoQueue(it, 0) }
+        return lastSearch.second.firstOrNull()?.let { AutoQueue(listOf(it), 0, autoplay = true) }
     }
 
     private suspend fun tracksOf(parentId: String): List<Track>? = when (parentId) {

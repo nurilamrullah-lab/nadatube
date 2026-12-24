@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "1.4.0",
+  "versionCode": 9,
+  "versionName": "1.5.0",
   "url": "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
-  "notes": "Baru: NadaTube sekarang mendukung Android Auto — buka Baru Diputar, Playlist Kamu, dan Koleksi, atau cari lagu langsung dari layar mobil."
+  "notes": "Baru: lirik tersinkron kini tampil di Android Auto — baris lirik yang sedang dinyanyikan muncul di layar mobil menggantikan nama artis. Bisa dimatikan di Pengaturan → Tampilkan lirik di Android Auto."
 }

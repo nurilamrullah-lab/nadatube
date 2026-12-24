@@ -35,6 +35,15 @@ class SettingsStore(context: Context) {
     )
     val sponsorCategories: StateFlow<Set<String>> = _sponsorCategories.asStateFlow()
 
+    /** Active synced lyric line replaces the artist in the session metadata (Android Auto + notification). */
+    private val _carLyrics = MutableStateFlow(prefs.getBoolean("car_lyrics", true))
+    val carLyricsEnabled: StateFlow<Boolean> = _carLyrics.asStateFlow()
+
+    fun setCarLyricsEnabled(enabled: Boolean) {
+        _carLyrics.value = enabled
+        prefs.edit().putBoolean("car_lyrics", enabled).apply()
+    }
+
     private val _themeMode = MutableStateFlow(ThemeMode.of(prefs.getString("theme_mode", null)))
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 

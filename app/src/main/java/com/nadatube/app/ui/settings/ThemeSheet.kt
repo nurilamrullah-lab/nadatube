@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -45,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nadatube.app.BuildConfig
 import com.nadatube.app.data.SettingsStore
@@ -113,10 +118,42 @@ fun ThemeSheet(settings: SettingsStore, updater: AppUpdater, onDismiss: () -> Un
                 }
             }
             Spacer(Modifier.height(18.dp))
+            Text("Android Auto", style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
+            Spacer(Modifier.height(8.dp))
+            CarLyricsRow(settings)
+            Spacer(Modifier.height(18.dp))
             Text("Aplikasi", style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
             Spacer(Modifier.height(8.dp))
             CheckUpdateRow(updater, onUpdateFound = onDismiss)
         }
+    }
+}
+
+@Composable
+private fun CarLyricsRow(settings: SettingsStore) {
+    val enabled by settings.carLyricsEnabled.collectAsState()
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Nada.Border, RoundedCornerShape(16.dp))
+            .background(Nada.Canvas)
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = settings::setCarLyricsEnabled)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Lyrics, null, tint = if (enabled) Nada.Accent else Nada.InkSoft)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Tampilkan lirik di Android Auto", style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
+            Text(
+                "Baris lirik tampil besar di layar mobil, judul dan artis di bawahnya. Juga berlaku di notifikasi HP.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Nada.Muted,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        // The row handles the toggle so the whole card is one accessible switch.
+        Switch(checked = enabled, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Nada.Accent))
     }
 }
 
