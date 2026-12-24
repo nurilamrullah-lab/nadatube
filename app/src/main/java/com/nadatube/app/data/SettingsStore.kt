@@ -44,6 +44,15 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean("car_lyrics", enabled).apply()
     }
 
+    /** With car lyrics on, the next lyric line replaces "<title> • <artist>" under the active line. */
+    private val _carNextLine = MutableStateFlow(prefs.getBoolean("car_next_line", true))
+    val carNextLineEnabled: StateFlow<Boolean> = _carNextLine.asStateFlow()
+
+    fun setCarNextLineEnabled(enabled: Boolean) {
+        _carNextLine.value = enabled
+        prefs.edit().putBoolean("car_next_line", enabled).apply()
+    }
+
     private val _themeMode = MutableStateFlow(ThemeMode.of(prefs.getString("theme_mode", null)))
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 

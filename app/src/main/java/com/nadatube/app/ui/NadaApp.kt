@@ -55,6 +55,7 @@ import com.nadatube.app.ui.components.MiniPlayer
 import com.nadatube.app.ui.history.HistoryScreen
 import com.nadatube.app.ui.home.HomeScreen
 import com.nadatube.app.ui.library.LibraryScreen
+import com.nadatube.app.ui.player.KaraokeScreen
 import com.nadatube.app.ui.player.PlayerScreen
 import com.nadatube.app.ui.search.SearchScreen
 import com.nadatube.app.ui.theme.Nada
@@ -101,7 +102,7 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
     val scope = rememberCoroutineScope()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route.orEmpty()
-    val onPlayer = route == "player"
+    val onPlayer = route == "player" || route == "karaoke"
 
     val link by incomingLink.collectAsState()
     LaunchedEffect(link) {
@@ -220,7 +221,14 @@ fun NadaApp(container: AppContainer, incomingLink: MutableStateFlow<String?>, op
                         onBack = { nav.popBackStack() },
                     )
                 }
-                composable("player") { PlayerScreen(container, onClose = { nav.popBackStack() }) }
+                composable("player") {
+                    PlayerScreen(
+                        container,
+                        onClose = { nav.popBackStack() },
+                        onOpenKaraoke = { nav.navigate("karaoke") { launchSingleTop = true } },
+                    )
+                }
+                composable("karaoke") { KaraokeScreen(container, onClose = { nav.popBackStack() }) }
             }
         }
     }

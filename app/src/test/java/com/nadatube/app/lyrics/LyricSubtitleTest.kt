@@ -4,6 +4,7 @@ import androidx.media3.common.MediaMetadata
 import com.nadatube.app.model.LyricLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricSubtitleTest {
@@ -72,5 +73,31 @@ class LyricSubtitleTest {
     fun `song line skips blanks`() {
         assertEquals("Dahlia", LyricSubtitle.songLine("Dahlia", " "))
         assertEquals("Sal Priadi", LyricSubtitle.songLine(null, "Sal Priadi"))
+    }
+
+    @Test
+    fun `next line is the following sung line, skipping instrumental gaps`() {
+        assertNull(LyricSubtitle.nextLineAt(lines, 0)) // before the first line nothing changes
+        assertEquals("Baris dua", LyricSubtitle.nextLineAt(lines, 5_000))
+        assertEquals("Baris dua", LyricSubtitle.nextLineAt(lines, 8_600)) // just before the 300 ms lead
+        assertEquals("Baris tiga", LyricSubtitle.nextLineAt(lines, 8_700)) // "" at 14 s is skipped
+        assertEquals("Baris tiga", LyricSubtitle.nextLineAt(lines, 15_000))
+        assertNull(LyricSubtitle.nextLineAt(lines, 20_000)) // last line
+        assertNull(LyricSubtitle.nextLineAt(emptyList(), 10_000))
+    }
+
+    @Test
+    fun `next lyric line replaces title and artist below the active line`() {
+        val base = MediaMetadata.Builder().setTitle("Dahlia").setArtist("Sal Priadi")
+            .setArtworkData(byteArrayOf(1, 2, 3), MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
+        val m = LyricSubtitle.withLine(base, "Baris satu", "Baris dua")
+        assertEquals("Baris satu", m.title)
+        assertEquals("Baris satu", m.displayTitle)
+        assertEquals("Baris dua", m.artist)
+        assertEquals("Baris dua", m.subtitle)
+        assertTrue(base.artworkData.contentEquals(m.artworkData))
+        // No (or blank) next line: 1.5.0 behaviour.
+        assertEquals("Dahlia • Sal Priadi", LyricSubtitle.withLine(base, "Baris satu", null).artist)
+        assertEquals("Dahlia • Sal Priadi", LyricSubtitle.withLine(base, "Baris satu", "  ").subtitle)
     }
 }

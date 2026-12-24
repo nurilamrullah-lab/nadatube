@@ -116,6 +116,20 @@ class LyricsSessionPlayerTest {
     }
 
     @Test
+    fun `next lyric line is shown below the active line`() {
+        player.setLine("a", "Baris satu", "Baris dua")
+        assertEquals("Baris satu", player.mediaMetadata.title)
+        assertEquals("Baris dua", player.mediaMetadata.artist)
+        assertEquals("Baris dua", player.mediaMetadata.subtitle)
+
+        // Only the next line changing is still a visible change.
+        player.setLine("a", "Baris satu", null)
+        assertEquals(2, recorder.metadata.size)
+        assertEquals("Dahlia • Sal Priadi", player.mediaMetadata.artist)
+        assertEquals("Dahlia", player.currentMediaItem!!.mediaMetadata.title)
+    }
+
+    @Test
     fun `removed listeners stop receiving updates`() {
         player.removeListener(recorder)
         player.setLine("a", "Baris satu")

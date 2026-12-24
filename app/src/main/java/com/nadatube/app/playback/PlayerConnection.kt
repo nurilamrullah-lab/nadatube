@@ -25,6 +25,9 @@ import kotlinx.coroutines.launch
 class NowPlayingState {
     val segments = MutableStateFlow<List<SponsorSegment>>(emptyList())
     val skipped = MutableSharedFlow<SponsorSegment>(extraBufferCapacity = 4)
+
+    /** Karaoke vocal remover on the playback path; in-memory only, so a fresh start plays the original. */
+    val vocalRemover = MutableStateFlow(false)
 }
 
 data class PlayerUiState(
@@ -138,6 +141,12 @@ class PlayerConnection(
     }
 
     fun setSpeed(speed: Float) = withController { it.playbackParameters = PlaybackParameters(speed.coerceIn(0.5f, 2f)) }
+
+    /**
+     * Live playhead for per-frame UI (karaoke). MediaController extrapolates between session updates,
+     * so this moves smoothly, unlike [state] which is refreshed every 500 ms. Null when not connected.
+     */
+    fun currentPositionMs(): Long? = controller?.currentPosition
 
     private suspend fun toMediaItem(track: Track, autoplay: Boolean = false): MediaItem {
         library.remember(track)

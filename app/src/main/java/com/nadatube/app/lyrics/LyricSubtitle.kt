@@ -5,7 +5,7 @@ import com.nadatube.app.model.LyricLine
 
 /**
  * Picks the synced lyric line shown on Android Auto's now-playing screen (and the media notification):
- * the line becomes the title, "<title> • <artist>" the line below it.
+ * the line becomes the title, the next lyric line (or "<title> • <artist>") the line below it.
  */
 object LyricSubtitle {
     /** Shown for an empty LRC line mid-song (instrumental break). */
@@ -26,6 +26,16 @@ object LyricSubtitle {
         return lines[i].text.trim().ifEmpty { INSTRUMENTAL }
     }
 
+    /**
+     * The next sung line after the active one at [positionMs] (instrumental gaps skipped), or null when
+     * no line is active yet or none follows.
+     */
+    fun nextLineAt(lines: List<LyricLine>, positionMs: Long): String? {
+        val i = LrcParser.activeIndex(lines, positionMs + LEAD_MS)
+        if (i < 0) return null
+        return lines.drop(i + 1).firstNotNullOfOrNull { l -> l.text.trim().takeIf { it.isNotEmpty() } }
+    }
+
     /** Playhead position (media time) at which the shown line next changes, or null after the last line. */
     fun nextChangeMs(lines: List<LyricLine>, positionMs: Long): Long? {
         val i = LrcParser.activeIndex(lines, positionMs + LEAD_MS)
@@ -42,14 +52,17 @@ object LyricSubtitle {
     fun songLine(title: CharSequence?, artist: CharSequence?): String =
         listOfNotNull(title, artist).map { it.toString().trim() }.filter { it.isNotEmpty() }.joinToString(" • ")
 
-    /** Lyric line as the (large) title, song title and artist moved to the line below; artwork unchanged. */
-    fun withLine(base: MediaMetadata, line: String): MediaMetadata {
-        val song = songLine(base.title, base.artist)
+    /**
+     * Lyric line as the (large) title; below it the [next] lyric line when given, otherwise the song title
+     * and artist. Artwork unchanged.
+     */
+    fun withLine(base: MediaMetadata, line: String, next: String? = null): MediaMetadata {
+        val below = next?.trim()?.takeIf { it.isNotEmpty() } ?: songLine(base.title, base.artist)
         return base.buildUpon()
             .setTitle(line)
             .setDisplayTitle(line)
-            .setArtist(song)
-            .setSubtitle(song)
+            .setArtist(below)
+            .setSubtitle(below)
             .build()
     }
 }
