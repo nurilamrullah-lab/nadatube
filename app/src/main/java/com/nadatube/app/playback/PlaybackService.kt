@@ -51,6 +51,7 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var container: AppContainer
     private lateinit var player: ExoPlayer
     private lateinit var tree: AutoBrowseTree
+    private lateinit var lyricsSubtitle: LyricsSubtitleController
     private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val effects = AudioEffectsController()
@@ -58,6 +59,9 @@ class PlaybackService : MediaLibraryService() {
     private var sponsorLoadJob: Job? = null
     private val skippedSegments = mutableSetOf<String>()
     private val retries = mutableMapOf<String, Int>()
+    private var autoplayJob: Job? = null
+    private var autoplayKey: String? = null
+    private var autoplayJobSeed: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -79,7 +83,11 @@ class PlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         tree = AutoBrowseTree(autoLibrary()) { ArtworkProvider.uriFor(this, it) }
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback()).setSessionActivity(openApp).build()
+        val sessionPlayer = LyricsSessionPlayer(player)
+        lyricsSubtitle = LyricsSubtitleController(scope, player, sessionPlayer, container.settings.carLyricsEnabled) {
+            container.lyrics.lyrics(it)
+        }
+        session = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback()).setSessionActivity(openApp).build()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) },
         )
@@ -88,6 +96,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch { container.settings.equalizer.collect { effects.update(it) } }
         container.sleepTimer.onExpire = { fadeOutAndPause() }
         effects.attach(player.audioSessionId)
+        lyricsSubtitle.start()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -97,6 +106,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        lyricsSubtitle.stop()
         scope.cancel()
         effects.release()
         container.sleepTimer.onExpire = {}
@@ -138,8 +148,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /** Same item shape as the app's own queue (downloads play from disk). */
-    private suspend fun playerItem(track: Track): MediaItem =
-        MediaItems.from(track, container.library.offlineFile(track.videoId)?.absolutePath)
+    private suspend fun playerItem(track: Track, autoplay: Boolean = false): MediaItem =
+        MediaItems.from(track, container.library.offlineFile(track.videoId)?.absolutePath, autoplay)
 
     private fun <T> future(block: suspend () -> T): ListenableFuture<T> {
         val result = SettableFuture.create<T>()
@@ -266,7 +276,7 @@ class PlaybackService : MediaLibraryService() {
             }
             return future {
                 val queue = resolve(single) ?: throw IllegalArgumentException("Nothing to play for '${single.mediaId}'")
-                MediaSession.MediaItemsWithStartPosition(queue.tracks.map { playerItem(it) }, queue.startIndex, C.TIME_UNSET)
+                MediaSession.MediaItemsWithStartPosition(queue.tracks.map { playerItem(it, queue.autoplay) }, queue.startIndex, C.TIME_UNSET)
             }
         }
 
@@ -286,6 +296,11 @@ class PlaybackService : MediaLibraryService() {
                 scope.launch { container.sleepTimer.onTrackEnded() }
             }
             onNewItem(mediaItem)
+            extendAutoplay()
+        }
+
+        override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+            extendAutoplay()
         }
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -340,6 +355,51 @@ class PlaybackService : MediaLibraryService() {
         applyNormalization(track.videoId)
     }
 
+    /**
+     * Autoplay for queues started from search or a single song (phone and car alike): when few songs
+     * are left, append related songs for the last one. Lists (playlist, Baru Diputar) carry no
+     * autoplay mark and simply end.
+     */
+    private fun extendAutoplay() {
+        val count = player.mediaItemCount
+        if (count == 0) return
+        val tail = player.getMediaItemAt(count - 1).mediaId
+        if (autoplayJob?.isActive == true) {
+            if (tail == autoplayJobSeed) return
+            autoplayJob?.cancel() // queue replaced while loading
+        }
+        if (player.currentMediaItemIndex < count - 1 - RelatedQueue.REFILL_THRESHOLD) return
+        val items = (0 until count).map(player::getMediaItemAt)
+        if (items.none(MediaItems::isAutoplay)) return
+        val seed = MediaItems.toTrack(items.last())
+        // One attempt per tail song and current position, so a failed lookup is retried on the next
+        // song rather than on every timeline event.
+        val key = "${seed.videoId}#$count#${player.currentMediaItemIndex}"
+        if (key == autoplayKey) return
+        autoplayKey = key
+        autoplayJobSeed = seed.videoId
+        val queued = items.map(MediaItems::toTrack)
+        autoplayJob = scope.launch {
+            val related = orEmpty { container.innerTube.radio(seed.videoId) }
+            val history = orEmpty { container.library.recentlyPlayed.first() }
+            val frequent = orEmpty { container.library.mostPlayed(FREQUENT_LIMIT) }
+            val next = RelatedQueue.build(seed, related, history, frequent, queued)
+            // The queue was replaced (or the tail changed) while loading: drop the stale batch.
+            val last = player.mediaItemCount - 1
+            if (next.isEmpty() || last < 0 || player.getMediaItemAt(last).mediaId != seed.videoId) return@launch
+            next.forEach { runCatching { container.library.remember(it) } }
+            player.addMediaItems(next.map { playerItem(it, autoplay = true) })
+        }
+    }
+
+    private suspend fun <T> orEmpty(block: suspend () -> List<T>): List<T> = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        emptyList()
+    }
+
     private fun applyNormalization(videoId: String) {
         val enabled = container.settings.equalizer.value.normalize
         effects.setNormalizationGain(LoudnessNormalizer.gainDb(container.streamResolver.loudnessDb(videoId), enabled))
@@ -380,5 +440,10 @@ class PlaybackService : MediaLibraryService() {
         }
         player.pause()
         player.volume = start
+    }
+
+    private companion object {
+        /** Most-played songs used to weight artists in the autoplay queue. */
+        const val FREQUENT_LIMIT = 50
     }
 }

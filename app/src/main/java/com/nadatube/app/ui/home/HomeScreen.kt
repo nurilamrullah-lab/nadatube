@@ -168,8 +168,8 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    items(recent, key = { it.videoId }) { t ->
-                        TrackCard(t, isCurrent = player.track?.videoId == t.videoId) { container.player.play(t) }
+                    itemsIndexed(recent, key = { _, it -> it.videoId }) { i, t ->
+                        TrackCard(t, isCurrent = player.track?.videoId == t.videoId) { container.player.play(recent, i, withRadio = false) }
                     }
                 }
                 Spacer(Modifier.height(8.dp))

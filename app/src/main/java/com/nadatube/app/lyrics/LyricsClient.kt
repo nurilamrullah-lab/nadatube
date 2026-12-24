@@ -1,5 +1,6 @@
 package com.nadatube.app.lyrics
 
+import com.nadatube.app.BuildConfig
 import com.nadatube.app.model.Lyrics
 import com.nadatube.app.model.Track
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +13,11 @@ import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 
 /** Synced lyrics from LRCLIB (https://lrclib.net), a free open lyrics database. */
-class LyricsClient(private val http: OkHttpClient, private val baseUrl: String = "https://lrclib.net") {
+class LyricsClient(
+    private val http: OkHttpClient,
+    private val baseUrl: String = "https://lrclib.net",
+    private val userAgent: String = "NadaTube/${BuildConfig.VERSION_NAME} (https://github.com/nurilamrullah-lab/nadatube)",
+) {
     @Serializable
     private data class Dto(val syncedLyrics: String? = null, val plainLyrics: String? = null, val duration: Double? = null)
 
@@ -44,6 +49,6 @@ class LyricsClient(private val http: OkHttpClient, private val baseUrl: String =
     }
 
     private fun get(url: String): String? =
-        http.newCall(Request.Builder().url(url).header("User-Agent", "NadaTube/1.0 (https://github.com/nurilamrullah-lab/nadatube)").build())
+        http.newCall(Request.Builder().url(url).header("User-Agent", userAgent).build())
             .execute().use { if (it.isSuccessful) it.body?.string() else null }
 }

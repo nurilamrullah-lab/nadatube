@@ -162,11 +162,11 @@ fun LibraryScreen(container: AppContainer, onOpenPlaylist: (Long, String) -> Uni
                     }
                 }
                 val now = System.currentTimeMillis()
-                items(history, key = { "h-${it.track.videoId}" }) { h ->
+                itemsIndexed(history, key = { _, it -> "h-${it.track.videoId}" }) { i, h ->
                     TrackRow(
                         h.track, container, state = rowState(h.track),
                         subtitle = listOf(h.track.artist, HistoryTime.label(h.playedAt, now)).filter { it.isNotBlank() }.joinToString(" • "),
-                        onClick = { container.player.play(h.track) },
+                        onClick = { container.player.play(history.map { it.track }, i, withRadio = false) },
                     )
                 }
             }

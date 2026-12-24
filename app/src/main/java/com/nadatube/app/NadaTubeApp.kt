@@ -59,7 +59,7 @@ class AppContainer(private val app: Application) {
     val sleepTimer = SleepTimer(appScope)
     val visualizer = VisualizerSink()
     val nowPlaying = NowPlayingState()
-    val player = PlayerConnection(app, appScope, library, innerTube)
+    val player = PlayerConnection(app, appScope, library)
     val updater = AppUpdater(UpdateChecker(httpClient, BuildConfig.UPDATE_MANIFEST_URL, BuildConfig.VERSION_CODE), appScope)
 
     /** Short confirmations ("Ditambahkan ke …") shown as a snackbar by the app shell. */

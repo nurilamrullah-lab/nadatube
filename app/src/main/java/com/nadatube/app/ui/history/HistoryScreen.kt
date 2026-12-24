@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -80,11 +80,11 @@ fun HistoryList(container: AppContainer, history: List<HistoryEntry>, modifier: 
         if (history.isEmpty()) {
             item { EmptyState(Icons.Rounded.History, "Riwayat kosong", "Lagu yang kamu putar akan muncul di sini.") }
         }
-        items(history, key = { "h-${it.track.videoId}" }) { h ->
+        itemsIndexed(history, key = { _, it -> "h-${it.track.videoId}" }) { i, h ->
             TrackRow(
                 h.track, container, state = rowState(h.track),
                 subtitle = listOf(h.track.artist, HistoryTime.label(h.playedAt, now)).filter { it.isNotBlank() }.joinToString(" • "),
-                onClick = { container.player.play(h.track) },
+                onClick = { container.player.play(history.map { it.track }, i, withRadio = false) },
             )
         }
         item { Spacer(Modifier.height(8.dp)) }
