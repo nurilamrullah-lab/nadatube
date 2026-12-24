@@ -2,5 +2,5 @@
   "versionCode": 9,
   "versionName": "1.5.0",
   "url": "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
-  "notes": "Baru: lirik tersinkron kini tampil di Android Auto — baris lirik yang sedang dinyanyikan muncul di layar mobil menggantikan nama artis. Bisa dimatikan di Pengaturan → Tampilkan lirik di Android Auto."
+  "notes": "Baru: lirik tersinkron kini tampil besar di layar Android Auto, dan memutar dari pencarian dilanjutkan lagu terkait (bukan sisa hasil pencarian). Lirik bisa dimatikan di Pengaturan → Tampilkan lirik di Android Auto."
 }
