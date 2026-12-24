@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "1.5.0",
+  "versionCode": 10,
+  "versionName": "1.6.0",
   "url": "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
-  "notes": "Baru: lirik tersinkron kini tampil besar di layar Android Auto, dan memutar dari pencarian dilanjutkan lagu terkait (bukan sisa hasil pencarian). Lirik bisa dimatikan di Pengaturan → Tampilkan lirik di Android Auto."
+  "notes": "Baru: mode Karaoke di pemutar — peredam vokal asli dan warna lirik yang berjalan per kata seperti VCD. Di Android Auto, baris lirik berikutnya kini tampil di bawah baris yang sedang dinyanyikan (bisa dimatikan di Pengaturan)."
 }

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -121,9 +122,10 @@ import kotlinx.coroutines.launch
 private enum class Sheet { NONE, EQ, SLEEP, SPEED, QUEUE }
 
 @Composable
-fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
+fun PlayerScreen(container: AppContainer, onClose: () -> Unit, onOpenKaraoke: () -> Unit = {}) {
     val state by container.player.state.collectAsState()
     val segments by container.nowPlaying.segments.collectAsState()
+    val vocalRemover by container.nowPlaying.vocalRemover.collectAsState()
     val selected by container.streamResolver.selected.collectAsState()
     val levels by container.visualizer.levels.collectAsState()
     val favorites by container.library.favoriteIds.collectAsState(initial = emptySet())
@@ -215,6 +217,15 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
                 if (segments.isNotEmpty()) {
                     Pill("SB ${formatDuration(SponsorSkipLogic.totalSkippableMs(segments))}", color = Nada.AmberInk, background = Nada.AmberSoft)
                 }
+                if (vocalRemover) {
+                    // Quick way out of the vocal remover without opening karaoke mode.
+                    Pill(
+                        "Vokal diredam ✕", color = Nada.Accent, background = Nada.AccentSoft,
+                        modifier = Modifier.clip(CircleShape).clickable(onClickLabel = "Matikan peredam vokal") {
+                            container.nowPlaying.vocalRemover.value = false
+                        },
+                    )
+                }
             }
             Spacer(Modifier.height(10.dp))
             WaveVisualizer(levels, state.isPlaying, Modifier.fillMaxWidth().height(28.dp), color = Nada.Ink.copy(alpha = 0.6f))
@@ -256,6 +267,7 @@ fun PlayerScreen(container: AppContainer, onClose: () -> Unit) {
                     sleep != SleepTimerState.Off,
                 ) { sheet = Sheet.SLEEP }
                 ActionButton(Icons.Rounded.Lyrics, "Lirik", showLyrics) { showLyrics = !showLyrics }
+                ActionButton(Icons.Rounded.Mic, "Karaoke", vocalRemover, onOpenKaraoke)
                 ActionButton(Icons.Rounded.DownloadForOffline, if (offline != null) "Tersimpan" else "Unduh", offline != null) {
                     scope.launch { container.library.download(track) }
                 }

@@ -55,6 +55,7 @@ class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val effects = AudioEffectsController()
+    private val vocalRemover = VocalRemoverProcessor()
     private var sponsorJob: Job? = null
     private var sponsorLoadJob: Job? = null
     private val skippedSegments = mutableSetOf<String>()
@@ -84,7 +85,9 @@ class PlaybackService : MediaLibraryService() {
         )
         tree = AutoBrowseTree(autoLibrary()) { ArtworkProvider.uriFor(this, it) }
         val sessionPlayer = LyricsSessionPlayer(player)
-        lyricsSubtitle = LyricsSubtitleController(scope, player, sessionPlayer, container.settings.carLyricsEnabled) {
+        lyricsSubtitle = LyricsSubtitleController(
+            scope, player, sessionPlayer, container.settings.carLyricsEnabled, container.settings.carNextLineEnabled,
+        ) {
             container.lyrics.lyrics(it)
         }
         session = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback()).setSessionActivity(openApp).build()
@@ -94,6 +97,7 @@ class PlaybackService : MediaLibraryService() {
 
         effects.onPlayerVolume = { player.volume = it }
         scope.launch { container.settings.equalizer.collect { effects.update(it) } }
+        scope.launch { container.nowPlaying.vocalRemover.collect { vocalRemover.enabled = it } }
         container.sleepTimer.onExpire = { fadeOutAndPause() }
         effects.attach(player.audioSessionId)
         lyricsSubtitle.start()
@@ -125,7 +129,8 @@ class PlaybackService : MediaLibraryService() {
             DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(false)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(TeeAudioProcessor(container.visualizer)))
+                // Vocal remover first so the visualizer shows what is actually heard.
+                .setAudioProcessors(arrayOf(vocalRemover, TeeAudioProcessor(container.visualizer)))
                 .build()
     }
 

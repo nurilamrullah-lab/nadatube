@@ -24,29 +24,33 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * The player handed to the media session. While a synced lyric line is active it reports the line as
- * the title (the large text on Android Auto's now-playing screen) and "<title> • <artist>" as the
- * artist/subtitle line below it; artwork is untouched. Only the session-level metadata changes:
+ * the title (the large text on Android Auto's now-playing screen) and, below it, either the next lyric
+ * line or "<title> • <artist>"; artwork is untouched. Only the session-level metadata changes:
  * queue items (and therefore the app UI, history and the car's queue/browse lists) keep the real
  * title and artist. The media notification shows the same session metadata.
  */
 class LyricsSessionPlayer(player: Player) : ForwardingPlayer(player) {
-    private data class Line(val mediaId: String, val text: String)
+    private data class Line(val mediaId: String, val text: String, val next: String?)
 
     private var line: Line? = null
     private val listeners = LinkedHashSet<Player.Listener>()
 
-    /** Shows [text] for [mediaId]; null restores the artist. Notifies the session only on a visible change. */
-    fun setLine(mediaId: String?, text: String?) {
-        val next = if (mediaId != null && text != null) Line(mediaId, text) else null
-        if (next == line) return
+    /**
+     * Shows [text] for [mediaId] with [next] (the upcoming lyric line, or null for title • artist) below
+     * it; a null [text] restores the normal metadata. Notifies the session only on a visible change.
+     */
+    fun setLine(mediaId: String?, text: String?, next: String? = null) {
+        val nextLine = if (mediaId != null && text != null) Line(mediaId, text, next) else null
+        if (nextLine == line) return
         val before = mediaMetadata
-        line = next
+        line = nextLine
         val after = mediaMetadata
         if (before == after) return
         val events = Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build())
@@ -61,7 +65,7 @@ class LyricsSessionPlayer(player: Player) : ForwardingPlayer(player) {
         val l = line ?: return base
         // A stale line from the previous song must never be shown over the next one.
         if (currentMediaItem?.mediaId != l.mediaId) return base
-        return LyricSubtitle.withLine(base, l.text)
+        return LyricSubtitle.withLine(base, l.text, l.next)
     }
 
     override fun addListener(listener: Player.Listener) {
@@ -126,13 +130,15 @@ class LyricsSessionPlayer(player: Player) : ForwardingPlayer(player) {
 
 /**
  * Drives [LyricsSessionPlayer]: loads synced lyrics for the current song and pushes the active line
- * when it changes (timed to the next LRC timestamp, re-synced on seek, pause, speed and song change).
+ * (plus the next one when [showNext] is on) when it changes (timed to the next LRC timestamp,
+ * re-synced on seek, pause, speed and song change).
  */
 class LyricsSubtitleController(
     private val scope: CoroutineScope,
     private val player: Player,
     private val output: LyricsSessionPlayer,
     private val enabled: StateFlow<Boolean>,
+    private val showNext: StateFlow<Boolean> = MutableStateFlow(false),
     private val fetch: suspend (Track) -> Lyrics?,
 ) {
     private var mediaId: String? = null
@@ -140,6 +146,7 @@ class LyricsSubtitleController(
     private var fetchJob: Job? = null
     private var tickJob: Job? = null
     private var settingsJob: Job? = null
+    private var nextSettingJob: Job? = null
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = loadCurrent()
@@ -151,11 +158,13 @@ class LyricsSubtitleController(
     fun start() {
         player.addListener(listener)
         settingsJob = scope.launch { enabled.collect { loadCurrent() } }
+        nextSettingJob = scope.launch { showNext.collect { update() } }
     }
 
     fun stop() {
         player.removeListener(listener)
         settingsJob?.cancel()
+        nextSettingJob?.cancel()
         fetchJob?.cancel()
         tickJob?.cancel()
     }
@@ -206,7 +215,10 @@ class LyricsSubtitleController(
 
     private fun update() {
         val current = player.currentMediaItem?.mediaId
-        val text = if (enabled.value && current != null && current == mediaId) LyricSubtitle.lineAt(lines, player.currentPosition) else null
-        output.setLine(current, text)
+        val active = enabled.value && current != null && current == mediaId
+        val pos = player.currentPosition
+        val text = if (active) LyricSubtitle.lineAt(lines, pos) else null
+        val next = if (active && showNext.value) LyricSubtitle.nextLineAt(lines, pos) else null
+        output.setLine(current, text, next)
     }
 }

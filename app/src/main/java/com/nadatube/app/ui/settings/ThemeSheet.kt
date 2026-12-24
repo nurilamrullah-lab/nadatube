@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -132,28 +134,55 @@ fun ThemeSheet(settings: SettingsStore, updater: AppUpdater, onDismiss: () -> Un
 @Composable
 private fun CarLyricsRow(settings: SettingsStore) {
     val enabled by settings.carLyricsEnabled.collectAsState()
+    val nextLine by settings.carNextLineEnabled.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingToggleRow(
+            Icons.Rounded.Lyrics,
+            "Tampilkan lirik di Android Auto",
+            "Baris lirik tampil besar di layar mobil, judul dan artis di bawahnya. Juga berlaku di notifikasi HP.",
+            enabled,
+            settings::setCarLyricsEnabled,
+        )
+        SettingToggleRow(
+            Icons.Rounded.Subtitles,
+            "Tampilkan baris lirik berikutnya",
+            if (enabled) "Baris berikutnya menggantikan judul • artis di bawah lirik, supaya penumpang bisa ikut bernyanyi."
+            else "Aktif bila lirik di Android Auto dinyalakan.",
+            nextLine,
+            settings::setCarNextLineEnabled,
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    val on = checked && enabled
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .border(1.dp, Nada.Border, RoundedCornerShape(16.dp))
             .background(Nada.Canvas)
-            .toggleable(value = enabled, role = Role.Switch, onValueChange = settings::setCarLyricsEnabled)
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Lyrics, null, tint = if (enabled) Nada.Accent else Nada.InkSoft)
+        Icon(icon, null, tint = if (on) Nada.Accent else Nada.InkSoft)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Tampilkan lirik di Android Auto", style = MaterialTheme.typography.titleSmall, color = Nada.Ink)
-            Text(
-                "Baris lirik tampil besar di layar mobil, judul dan artis di bawahnya. Juga berlaku di notifikasi HP.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Nada.Muted,
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) Nada.Ink else Nada.Muted)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Nada.Muted)
         }
         Spacer(Modifier.width(8.dp))
         // The row handles the toggle so the whole card is one accessible switch.
-        Switch(checked = enabled, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = Nada.Accent))
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Nada.Accent))
     }
 }
 
