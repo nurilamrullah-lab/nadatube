@@ -68,17 +68,27 @@ jobs:
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           apk=app/build/outputs/apk/debug/app-debug.apk
-          "$apksigner" verify --verbose --print-certs "$apk" | grep -E '^(Verified using|Signer #1 certificate (DN|SHA-256))'
-          apk_sha=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          "$apksigner" --version
+          # Newer apksigner versions label signers differently ("Signer #1" vs "Signer (minSdkVersion=…)"),
+          # so match on the certificate field names only.
+          certs=$("$apksigner" verify --verbose --print-certs "$apk")
+          printf '%s\n' "$certs" | grep -E '^Verified using|certificate (DN|SHA-256 digest):' || true
+          apk_sha=$(printf '%s\n' "$certs" | sed -n 's/^.*certificate SHA-256 digest: *//p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
           echo "APK signer SHA-256: $apk_sha"
+          if [ -z "$apk_sha" ]; then
+            echo "::error::Tidak bisa membaca sertifikat APK dari keluaran apksigner:"
+            printf '%s\n' "$certs"
+            exit 1
+          fi
           if [ -z "${NADATUBE_KEYSTORE_FILE:-}" ]; then
             echo "::warning::APK ini bertanda tangan kunci debug (bukan kunci rilis NadaTube)."
             exit 0
           fi
           key_sha=$(keytool -list -v -storetype pkcs12 -keystore "$NADATUBE_KEYSTORE_FILE" \
             -storepass:env NADATUBE_KEYSTORE_PASSWORD -alias "$NADATUBE_KEY_ALIAS" \
-            | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')
-          if [ -z "$apk_sha" ] || [ "$apk_sha" != "$key_sha" ]; then
+            | sed -n 's/^[[:space:]]*SHA256: //p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Keystore certificate SHA-256: $key_sha"
+          if [ "$apk_sha" != "$key_sha" ]; then
             echo "::error::Sertifikat APK tidak sama dengan keystore rilis NadaTube."
             exit 1
           fi
@@ -122,7 +132,7 @@ jobs:
           EXPECTED_SHA256: ${{ needs.build.outputs.cert_sha256 }}
         run: |
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
-          apk_sha=$("$apksigner" verify --print-certs dist/app-debug.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          apk_sha=$("$apksigner" verify --print-certs dist/app-debug.apk | sed -n 's/^.*certificate SHA-256 digest: *//p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
           echo "APK signer SHA-256: $apk_sha"
           if [ -z "$EXPECTED_SHA256" ] || [ "$apk_sha" != "$EXPECTED_SHA256" ]; then
             echo "::error::APK rilis tidak tertanda kunci rilis NadaTube."
