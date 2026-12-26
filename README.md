@@ -16,7 +16,7 @@ Pemutar YouTube **audio-only**, bebas iklan, kualitas tinggi — untuk Android 8
 - **Riwayat "Baru Diputar"** — setiap lagu yang diputar tercatat otomatis (satu entri per lagu, naik ke atas saat diputar ulang), bisa dihapus dengan konfirmasi.
 - **Playlist** — buat, ganti nama, hapus; tambah lagu dari menu lagu (tekan lama atau ⋮) di Cari, Baru Diputar, maupun pemutar; putar semua / acak; cover kolase.
 - **Room DB** — playlist lokal, favorit, riwayat, status unduhan (skema v2 dengan migrasi dari v1).
-- **Pembaruan otomatis** — saat aplikasi dibuka, NadaTube mengecek `nadatube-version.json` di server pemilik; bila ada versi lebih baru muncul dialog "Pembaruan tersedia" (sekali per sesi) yang membuka APK di browser. Cek manual lewat ⚙ Pengaturan → **Cek pembaruan**. Langkah rilis: [`server/README-DEPLOY.md`](server/README-DEPLOY.md).
+- **Pembaruan dari dalam aplikasi** — saat aplikasi dibuka, NadaTube mengecek `nadatube-version.json` di server pemilik; bila ada versi lebih baru muncul dialog "Pembaruan tersedia" (sekali per sesi) berisi ringkasan dan daftar perubahan. Tombol **Unduh & pasang** mengunduh APK ke cache internal aplikasi (bukan folder Download) dengan progres persen dan tombol batal, memeriksa file, lalu membuka pemasang Android. Cek manual lewat ⚙ Pengaturan → **Cek pembaruan**. APK dari CI selalu ditandatangani kunci rilis yang sama, jadi pembaruan tinggal timpa. Langkah rilis: [`server/README-DEPLOY.md`](server/README-DEPLOY.md).
 
 ## Arsitektur
 

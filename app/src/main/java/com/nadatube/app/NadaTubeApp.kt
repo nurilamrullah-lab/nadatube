@@ -17,8 +17,12 @@ import com.nadatube.app.playback.PlayerConnection
 import com.nadatube.app.playback.SleepTimer
 import com.nadatube.app.playback.VisualizerSink
 import com.nadatube.app.sponsorblock.SponsorBlockClient
+import com.nadatube.app.update.AndroidApkInspector
 import com.nadatube.app.update.AppUpdater
+import com.nadatube.app.update.UpdateCache
 import com.nadatube.app.update.UpdateChecker
+import com.nadatube.app.update.UpdateDownloader
+import com.nadatube.app.update.UpdateInstaller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,7 +64,19 @@ class AppContainer(private val app: Application) {
     val visualizer = VisualizerSink()
     val nowPlaying = NowPlayingState()
     val player = PlayerConnection(app, appScope, library)
-    val updater = AppUpdater(UpdateChecker(httpClient, BuildConfig.UPDATE_MANIFEST_URL, BuildConfig.VERSION_CODE), appScope)
+    val updateInstaller = UpdateInstaller(
+        UpdateDownloader(httpClient),
+        UpdateCache(File(app.cacheDir, "updates")),
+        AndroidApkInspector(app),
+        appScope,
+        packageName = app.packageName,
+        installedVersionCode = BuildConfig.VERSION_CODE,
+    ).also { it.cleanupInstalled() }
+    val updater = AppUpdater(
+        UpdateChecker(httpClient, BuildConfig.UPDATE_MANIFEST_URL, BuildConfig.VERSION_CODE),
+        appScope,
+        onUpToDate = { updateInstaller.clearCache() },
+    )
 
     /** Short confirmations ("Ditambahkan ke …") shown as a snackbar by the app shell. */
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)

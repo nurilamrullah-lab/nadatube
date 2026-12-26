@@ -49,6 +49,49 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun `the shipped manifest matches this build and carries a changelog`() {
+        val file = listOf("../server/nadatube-version.json", "server/nadatube-version.json").map { java.io.File(it) }.first { it.exists() }
+        val m = UpdateManifest.parse(file.readText())!!
+        assertEquals(com.nadatube.app.BuildConfig.VERSION_CODE, m.versionCode)
+        assertEquals(com.nadatube.app.BuildConfig.VERSION_NAME, m.versionName)
+        assertTrue(m.changelog.isNotEmpty())
+    }
+
+    @Test
+    fun `changelog is read as trimmed bullets`() {
+        val m = UpdateManifest.parse(
+            """{"versionCode":11,"url":"https://x.test/a.apk","notes":"Ringkas","changelog":[" Satu ","","• Dua","- Tiga",5]}""",
+        )!!
+        assertEquals(listOf("Satu", "Dua", "Tiga"), m.changelog)
+        assertEquals("Ringkas", m.notes)
+    }
+
+    @Test
+    fun `old manifests without changelog and odd changelog shapes still parse`() {
+        assertEquals(emptyList<String>(), UpdateManifest.parse(manifestJson)!!.changelog)
+        assertEquals(emptyList<String>(), UpdateManifest.parse("""{"versionCode":11,"url":"https://x.test/a.apk","changelog":null}""")!!.changelog)
+        assertEquals(emptyList<String>(), UpdateManifest.parse("""{"versionCode":11,"url":"https://x.test/a.apk","changelog":{"a":1}}""")!!.changelog)
+        assertEquals(
+            listOf("Satu", "Dua"),
+            UpdateManifest.parse("""{"versionCode":11,"url":"https://x.test/a.apk","changelog":"Satu\nDua"}""")!!.changelog,
+        )
+    }
+
+    @Test
+    fun `an up to date answer triggers cache cleanup, an update does not`() = runBlocking {
+        var cleaned = 0
+        server.enqueue(MockResponse().setBody(manifestJson))
+        AppUpdater(checker(6), CoroutineScope(Dispatchers.Unconfined)) { cleaned++ }.checkOnLaunch()!!.join()
+        assertEquals(1, cleaned)
+        server.enqueue(MockResponse().setBody(manifestJson))
+        AppUpdater(checker(5), CoroutineScope(Dispatchers.Unconfined)) { cleaned++ }.checkNow()
+        assertEquals(1, cleaned)
+        server.enqueue(MockResponse().setBody(manifestJson))
+        AppUpdater(checker(7), CoroutineScope(Dispatchers.Unconfined)) { cleaned++ }.checkNow()
+        assertEquals(2, cleaned)
+    }
+
+    @Test
     fun `unknown fields are ignored and optional fields default`() {
         val m = UpdateManifest.parse("""{"versionCode":7,"url":"https://x.test/a.apk","sha256":"abc"}""")!!
         assertEquals(7, m.versionCode)

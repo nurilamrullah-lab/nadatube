@@ -17,6 +17,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      cert_sha256: ${{ steps.cert.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,11 +31,74 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The keystore lives outside the checkout and only its path reaches Gradle; secrets stay in env vars.
+      # Pull requests from forks get no secrets and fall back to the debug key; pushes and tags must not.
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NADATUBE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+              echo "::warning::NADATUBE_KEYSTORE_BASE64 tidak tersedia; APK PR ini memakai kunci debug."
+              exit 0
+            fi
+            echo "::error::Secret NADATUBE_KEYSTORE_BASE64 wajib ada untuk build main/tag."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/nadatube-release.p12"
+          (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore")
+          echo "NADATUBE_KEYSTORE_FILE=$keystore" >> "$GITHUB_ENV"
+
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Build debug APK
+        env:
+          NADATUBE_KEYSTORE_PASSWORD: ${{ secrets.NADATUBE_KEYSTORE_PASSWORD }}
+          NADATUBE_KEY_ALIAS: ${{ secrets.NADATUBE_KEY_ALIAS }}
+          NADATUBE_KEY_PASSWORD: ${{ secrets.NADATUBE_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleDebug
+
+      # Prints the public certificate fingerprint and proves the APK was signed with the CI keystore.
+      - name: Verify APK signing certificate
+        id: cert
+        env:
+          NADATUBE_KEYSTORE_PASSWORD: ${{ secrets.NADATUBE_KEYSTORE_PASSWORD }}
+          NADATUBE_KEY_ALIAS: ${{ secrets.NADATUBE_KEY_ALIAS }}
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$apksigner" --version
+          # Newer apksigner versions label signers differently ("Signer #1" vs "Signer (minSdkVersion=…)"),
+          # so match on the certificate field names only.
+          certs=$("$apksigner" verify --verbose --print-certs "$apk")
+          printf '%s\n' "$certs" | grep -E '^Verified using|certificate (DN|SHA-256 digest):' || true
+          apk_sha=$(printf '%s\n' "$certs" | sed -n 's/^.*certificate SHA-256 digest: *//p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
+          echo "APK signer SHA-256: $apk_sha"
+          if [ -z "$apk_sha" ]; then
+            echo "::error::Tidak bisa membaca sertifikat APK dari keluaran apksigner:"
+            printf '%s\n' "$certs"
+            exit 1
+          fi
+          if [ -z "${NADATUBE_KEYSTORE_FILE:-}" ]; then
+            echo "::warning::APK ini bertanda tangan kunci debug (bukan kunci rilis NadaTube)."
+            exit 0
+          fi
+          key_sha=$(keytool -list -v -storetype pkcs12 -keystore "$NADATUBE_KEYSTORE_FILE" \
+            -storepass:env NADATUBE_KEYSTORE_PASSWORD -alias "$NADATUBE_KEY_ALIAS" \
+            | sed -n 's/^[[:space:]]*SHA256: //p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Keystore certificate SHA-256: $key_sha"
+          if [ "$apk_sha" != "$key_sha" ]; then
+            echo "::error::Sertifikat APK tidak sama dengan keystore rilis NadaTube."
+            exit 1
+          fi
+          echo "APK tertanda kunci rilis NadaTube."
+          echo "sha256=$apk_sha" >> "$GITHUB_OUTPUT"
+          echo "Sertifikat penanda tangan APK (SHA-256): \`$apk_sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/nadatube-release.p12"
 
       - name: Upload test reports
         if: always()
@@ -62,9 +127,22 @@ jobs:
           name: nadatube-debug-apk
           path: dist
 
+      - name: Check APK is signed with the release key
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.cert_sha256 }}
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          apk_sha=$("$apksigner" verify --print-certs dist/app-debug.apk | sed -n 's/^.*certificate SHA-256 digest: *//p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
+          echo "APK signer SHA-256: $apk_sha"
+          if [ -z "$EXPECTED_SHA256" ] || [ "$apk_sha" != "$EXPECTED_SHA256" ]; then
+            echo "::error::APK rilis tidak tertanda kunci rilis NadaTube."
+            exit 1
+          fi
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          CERT_SHA256: ${{ needs.build.outputs.cert_sha256 }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           cp dist/app-debug.apk "dist/NadaTube-v${VERSION}.apk"
@@ -73,5 +151,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "dist/NadaTube-v${VERSION}.apk" \
               --title "NadaTube v${VERSION}" \
-              --notes "APK NadaTube v${VERSION} (debug-signed dari CI). Lihat README untuk fitur dan screenshot terbaru."
+              --notes "APK NadaTube v${VERSION}, ditandatangani kunci rilis NadaTube (SHA-256 sertifikat: ${CERT_SHA256}). Lihat README untuk fitur dan screenshot terbaru."
           fi

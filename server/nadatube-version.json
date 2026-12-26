@@ -1,6 +1,14 @@
 {
-  "versionCode": 10,
-  "versionName": "1.6.0",
+  "versionCode": 11,
+  "versionName": "1.6.1",
   "url": "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
-  "notes": "Baru: mode Karaoke di pemutar — peredam vokal asli dan warna lirik yang berjalan per kata seperti VCD. Di Android Auto, baris lirik berikutnya kini tampil di bawah baris yang sedang dinyanyikan (bisa dimatikan di Pengaturan)."
+  "notes": "Pembaruan kini diunduh dan dipasang dari dalam aplikasi. Khusus kali ini, hapus dulu versi lama sebelum memasang 1.6.1 karena tanda tangan baru; sesudahnya update tinggal timpa.",
+  "changelog": [
+    "Pembaruan kini diunduh dan dipasang langsung dari dalam aplikasi, lengkap dengan persen progres dan tombol batal",
+    "Tidak lagi dilempar ke browser dan file APK tidak menumpuk di folder Download",
+    "File unduhan diperiksa dulu sebelum dipasang; bila rusak, cukup ketuk Coba lagi",
+    "Tanda tangan aplikasi kini tetap — update berikutnya tinggal timpa tanpa hapus dulu",
+    "Dialog pembaruan kini menampilkan rincian perubahan tiap versi",
+    "Sekali ini saja: hapus versi lama sebelum memasang 1.6.1"
+  ]
 }

@@ -202,7 +202,12 @@ class ScreenRenderTest {
         container.updater.show(
             com.nadatube.app.update.UpdateManifest(
                 versionCode = 7, versionName = "1.4.0", url = "https://168.110.216.189.sslip.io/unduh/NadaTube.apk",
-                notes = "• Lirik bisa digulir lebih halus\n• Perbaikan unduhan yang macet di jaringan lambat\n• Peningkatan stabilitas pemutaran latar",
+                notes = "Pembaruan kecil untuk kenyamanan mendengarkan.",
+                changelog = listOf(
+                    "Lirik bisa digulir lebih halus",
+                    "Perbaikan unduhan yang macet di jaringan lambat",
+                    "Peningkatan stabilitas pemutaran latar",
+                ),
             ),
         )
         waitFor("Pembaruan tersedia")
